@@ -31,6 +31,18 @@ Upstream: https://github.com/ahujasid/ableton-mcp (MIT, see LICENSE-MIT).
   command (`timer_exec`: `all`, `read_only`, `none`); multi-tick operations
   (verified property writes, track creation, playback) are still advanced only
   by `update_display`, so they finish on the next tick.
+- 2.2.0: multi-tick operations are also advanced by timer polls, without
+  changing when a failure is decided. Each of the 16 operations declares how:
+  - wait-only or bounded read-only work (`start_playback`, `stop_playback`,
+    `check_arrangement_sync`, `search_browser`, `create_locator`,
+    `load_browser_item`, `duplicate_clip`): run as on a tick;
+  - verify-and-rollback (`_transaction`, used by `set_tempo` and 10 other
+    commands; `modify_notes`; scene/track/clip deletion; track/scene creation
+    and duplication): a timer poll only runs a side-effect-free check that the
+    effect is visible and, if it is, returns the same result a tick would. If
+    not, the next tick verifies and rolls back as before.
+  Timer polls never count toward `max_ticks`. Tests simulate writes Live
+  applies at once, on the next tick, and never.
 - Measured in Live 12.0, one connection, empty set: median per command 300 ms
   (2.0.0) → 100 ms (main-thread I/O) → 10 ms (with the timer).
   `create_clip`, `add_notes_to_clip`, `set_clip_name` run in < 2 ms inside the

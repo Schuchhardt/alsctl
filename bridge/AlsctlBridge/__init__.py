@@ -47,7 +47,7 @@ EXPECTED_COMMAND_ERRORS = (ValueError, IndexError)
 
 # Bumped whenever the TCP command surface changes; the MCP server compares
 # this to EXPECTED_REMOTE_SCRIPT_VERSION.
-SCRIPT_VERSION = "2.1.0"
+SCRIPT_VERSION = "2.2.0"
 BASED_ON = "ableton-mcp remote script 1.9.0"
 
 # Per-connection and per-command lines in Live's Log.txt (4 per command in the
@@ -333,16 +333,40 @@ _WAIT_FOR_TICK = object()
 
 
 class DeferredOperation(object):
-    """Owned by one request; advanced only from the bounded display callback."""
-    def __init__(self, step, cleanup=None, max_ticks=50):
+    """Owned by one request; advanced on Live's main thread.
+
+    update_display polls ("tick") run step() and count toward max_ticks.
+    Timer polls (every ~10 ms, between ticks) never count and never decide a
+    failure:
+      timer_ok=True     step() only waits for a condition or does bounded
+                        read-only work, so it may run on timer polls as is;
+      timer_ready=fn    fn() is a side-effect-free check that the effect is
+                        already visible; only then step() runs (and succeeds).
+                        Otherwise the next tick verifies, and rolls back if
+                        needed, exactly as before.
+    """
+    def __init__(self, step, cleanup=None, max_ticks=50, timer_ok=False, timer_ready=None):
         self.step = step
         self.cleanup = cleanup
         self.max_ticks = max_ticks
         self.ticks = 0
         self.end_undo = None
         self.closed = False
+        self.timer_ok = timer_ok
+        self.timer_ready = timer_ready
 
-    def poll(self):
+    def poll(self, source="tick"):
+        if source != "tick":
+            if self.timer_ok:
+                return self.step()
+            if self.timer_ready is not None:
+                try:
+                    ready = self.timer_ready()
+                except Exception:
+                    ready = False
+                if ready:
+                    return self.step()
+            return _WAIT_FOR_TICK
         self.ticks += 1
         if self.ticks > self.max_ticks:
             raise CommandFailure("completion_timeout", "Host completion was not observed; outcome unknown; do not automatically retry")
@@ -817,7 +841,8 @@ class AlsctlBridge(ControlSurface):
         self._io_last_timer = None
         self._io_timer_periods = []
         self._io_counts = {"tick": 0, "timer": 0, "timer_off_thread": 0, "commands": 0,
-                           "executed_from_tick": 0, "executed_from_timer": 0}
+                           "executed_from_tick": 0, "executed_from_timer": 0,
+                           "deferred_done_tick": 0, "deferred_done_timer": 0}
         self._io_latency = {}  # command type -> [ms received..answered]
 
     def _poll_io(self, source):
@@ -835,7 +860,7 @@ class AlsctlBridge(ControlSurface):
             if source == "tick":
                 self._drain_commands()
             elif self._io_timer_exec != "none":
-                self._drain_commands(advance_deferred=False,
+                self._drain_commands(source="timer",
                                      read_only_only=(self._io_timer_exec == "read_only"))
             executed = self._io_executed_total() - before
             self._io_counts["executed_from_" + source] += executed
@@ -1117,7 +1142,7 @@ class AlsctlBridge(ControlSurface):
                 self._start_timer(interval)
         return self._cmd_get_bridge_stats({})
 
-    def _advance_operation(self, request, operation):
+    def _advance_operation(self, request, operation, source="tick"):
         if request.completed.is_set() or self._command_stopped or self._client_disconnected(request.client) or _command_clock() >= request.deadline:
             request.cancel("Deferred operation cancelled")
             try:
@@ -1126,9 +1151,10 @@ class AlsctlBridge(ControlSurface):
                 self._log_command_error("Deferred cancellation cleanup failed", error)
             return True
         try:
-            result = operation.poll()
+            result = operation.poll(source)
             if result is _WAIT_FOR_TICK:
                 return False
+            self._io_counts["deferred_done_" + ("tick" if source == "tick" else "timer")] += 1
             operation.close()
             request.complete({"status": "success", "result": result})
         except Exception as error:
@@ -1141,18 +1167,15 @@ class AlsctlBridge(ControlSurface):
             request.complete(response)
         return True
 
-    def _drain_commands(self, advance_deferred=True, read_only_only=False):
+    def _drain_commands(self, source="tick", read_only_only=False):
         if threading.current_thread().ident != self._command_thread:
             raise RuntimeError("Command queue must be drained on Live's main thread")
-        # Deferred operations count Live ticks (max_ticks), so only
-        # update_display advances them; timer polls only start new commands.
-        if advance_deferred:
-            # Read-only background jobs yield to normal requests and rotate fairly.
-            for _ in range(min(4, len(self._background_deferred))):
-                pair = self._background_deferred.pop(0)
-                if not self._advance_operation(*pair): self._background_deferred.append(pair)
+        # Read-only background jobs yield to normal requests and rotate fairly.
+        for _ in range(min(4, len(self._background_deferred))):
+            pair = self._background_deferred.pop(0)
+            if not self._advance_operation(pair[0], pair[1], source): self._background_deferred.append(pair)
         if self._active_deferred is not None:
-            if advance_deferred and self._advance_operation(*self._active_deferred): self._active_deferred = None
+            if self._advance_operation(self._active_deferred[0], self._active_deferred[1], source): self._active_deferred = None
             return
         for _ in range(MAX_COMMANDS_PER_TICK):
             if read_only_only:
@@ -1695,11 +1718,11 @@ class AlsctlBridge(ControlSurface):
 
     def _start_playback(self):
         self._song.start_playing()
-        return DeferredOperation(lambda: {"is_playing": True} if self._song.is_playing else _WAIT_FOR_TICK, max_ticks=20)
+        return DeferredOperation(lambda: {"is_playing": True} if self._song.is_playing else _WAIT_FOR_TICK, max_ticks=20, timer_ok=True)
 
     def _stop_playback(self):
         self._song.stop_playing()
-        return DeferredOperation(lambda: {"is_playing": False} if not self._song.is_playing else _WAIT_FOR_TICK, max_ticks=20)
+        return DeferredOperation(lambda: {"is_playing": False} if not self._song.is_playing else _WAIT_FOR_TICK, max_ticks=20, timer_ok=True)
 
 
     def _cmd_get_tracks_overview(self, params):
@@ -1756,7 +1779,7 @@ class AlsctlBridge(ControlSurface):
                         if len(state["problems"])<20: state["problems"].append({"track_index":index,"clip":str(clip.name)[:256],"issue":"overlap","start":start})
                 previous_end = end if previous_end is None else max(previous_end,end)
             return _WAIT_FOR_TICK
-        return DeferredOperation(step, max_ticks=130)
+        return DeferredOperation(step, max_ticks=130, timer_ok=True)
 
 
     def _cmd_search_browser(self, params):
@@ -1808,7 +1831,7 @@ class AlsctlBridge(ControlSurface):
                 except (AttributeError, RuntimeError):
                     state["truncated"] = True; state["reason"] = "unavailable_node"
             return _WAIT_FOR_TICK
-        return DeferredOperation(step, max_ticks=100)
+        return DeferredOperation(step, max_ticks=100, timer_ok=True)
 
 
     def _addressed_clip(self, params, writing=False):
@@ -1913,7 +1936,12 @@ class AlsctlBridge(ControlSurface):
                 except Exception as restore_error:
                     raise CommandFailure("note_mutation_failed", str(error), {"rollback_complete": False, "rollback_error": str(restore_error)})
                 return _WAIT_FOR_TICK
-        return DeferredOperation(step, cleanup, max_ticks=4)
+        def ready():
+            if state["restoring"] or state["error"]:
+                return False
+            verify(requested)
+            return True
+        return DeferredOperation(step, cleanup, max_ticks=4, timer_ready=ready)
 
 
     def _resolve_device(self, params, writing=False):
@@ -2155,7 +2183,8 @@ class AlsctlBridge(ControlSurface):
                 index = next((i for i, current in enumerate(self._song.tracks) if same_live_object(current, track)), None)
                 if index is None: raise CommandFailure("stale_target", "Created track disappeared")
                 return self._target_record(track, track_index=index, track_type="track")
-            return DeferredOperation(report, lambda failed: self._owned_track_cleanup(track) if failed else None)
+            return DeferredOperation(report, lambda failed: self._owned_track_cleanup(track) if failed else None,
+                timer_ready=lambda: any(same_live_object(current, track) for current in self._song.tracks))
         if action in ("create_scene", "duplicate_scene", "delete_scene", "rename_scene"):
             if action != "create_scene": scene, index = self._resolve_scene(params)
             if action == "rename_scene":
@@ -2166,7 +2195,7 @@ class AlsctlBridge(ControlSurface):
                     if any(same_live_object(scene, current) for current in self._song.scenes):
                         raise CommandFailure("delete_unverified", "Scene deletion not observed; do not automatically retry")
                     return {"deleted": True}
-                return DeferredOperation(deleted)
+                return DeferredOperation(deleted, timer_ready=lambda: not any(same_live_object(scene, current) for current in self._song.scenes))
             def remove_scene(owned):
                 matches = [i for i, scene in enumerate(self._song.scenes) if same_live_object(scene, owned)]
                 if len(matches) == 1: self._song.delete_scene(matches[0])
@@ -2181,7 +2210,8 @@ class AlsctlBridge(ControlSurface):
             except Exception:
                 cleanup(True)
                 raise
-            return DeferredOperation(lambda: self._target_record(owned, scene_index=next(i for i, s in enumerate(self._song.scenes) if same_live_object(s, owned))), cleanup)
+            return DeferredOperation(lambda: self._target_record(owned, scene_index=next(i for i, s in enumerate(self._song.scenes) if same_live_object(s, owned))), cleanup,
+                timer_ready=lambda: any(same_live_object(s, owned) for s in self._song.scenes))
         track, kind, index = self._resolve_track(params, True)
         if kind != "track": raise ValueError("Structural edits require a regular track")
         if action == "rename_track":
@@ -2192,11 +2222,12 @@ class AlsctlBridge(ControlSurface):
                 if any(same_live_object(track, current) for current in self._song.tracks):
                     raise CommandFailure("delete_unverified", "Track deletion not observed; do not automatically retry")
                 return {"deleted": True}
-            return DeferredOperation(deleted)
+            return DeferredOperation(deleted, timer_ready=lambda: not any(same_live_object(track, current) for current in self._song.tracks))
         if action == "duplicate_track":
             owned = self._create_owned(lambda: self._song.tracks,
                 lambda: self._song.duplicate_track(index), self._owned_track_cleanup)
-            return DeferredOperation(lambda: self._target_record(owned, track_index=next(i for i, t in enumerate(self._song.tracks) if same_live_object(t, owned))), lambda failed: self._owned_track_cleanup(owned) if failed else None)
+            return DeferredOperation(lambda: self._target_record(owned, track_index=next(i for i, t in enumerate(self._song.tracks) if same_live_object(t, owned))), lambda failed: self._owned_track_cleanup(owned) if failed else None,
+                timer_ready=lambda: any(same_live_object(t, owned) for t in self._song.tracks))
         slots = track.clip_slots
         slot = slots[strict_index(params.get("clip_index"), "clip_index", len(slots))]
         if not slot.has_clip: raise ValueError("Source clip slot is empty")
@@ -2209,7 +2240,7 @@ class AlsctlBridge(ControlSurface):
             def deleted():
                 if slot.has_clip: raise CommandFailure("delete_unverified", "Clip slot is still occupied")
                 return {"deleted": True}
-            return DeferredOperation(deleted)
+            return DeferredOperation(deleted, timer_ready=lambda: not slot.has_clip)
         dest = slots[strict_index(params.get("destination_index"), "destination_index", len(slots))]
         self._check_identity(dest, params.get("destination_slot_id"), True)
         if dest.has_clip: raise ValueError("Destination clip slot is occupied")
@@ -2218,7 +2249,7 @@ class AlsctlBridge(ControlSurface):
             lambda obj: dest.delete_clip() if dest.has_clip and same_live_object(dest.clip, obj) else None)
         def cleanup(failed):
             if failed and dest.has_clip and same_live_object(dest.clip, owned): dest.delete_clip()
-        return DeferredOperation(lambda: self._target_record(owned), cleanup)
+        return DeferredOperation(lambda: self._target_record(owned), cleanup, timer_ok=True)
 
 
     def _routing_record(self, track, kind, index):
@@ -2431,7 +2462,10 @@ class AlsctlBridge(ControlSurface):
             except Exception as error:
                 state["error"] = error
                 break
-        return DeferredOperation(step, cleanup, max_ticks=4)
+        def ready():
+            return (state["phase"] == "verify" and not state["error"] and
+                    all(values_equal(getattr(o, a), v) for o, a, old, v in snapshots))
+        return DeferredOperation(step, cleanup, max_ticks=4, timer_ready=ready)
 
 
     def _identity_for(self, obj):
@@ -3042,7 +3076,7 @@ class AlsctlBridge(ControlSurface):
         except Exception:
             cleanup(True)
             raise
-        return DeferredOperation(step, cleanup, max_ticks=20)
+        return DeferredOperation(step, cleanup, max_ticks=20, timer_ok=True)
 
     def _get_locators(self, params):
         return {"locators": [self._target_record(cue, cue_index=i, time=float(cue.time)) for i, cue in enumerate(self._song.cue_points[:1024])]}
@@ -3183,7 +3217,7 @@ class AlsctlBridge(ControlSurface):
             cleanup(True)
             raise
         # No change is not proof of completion (including identical preset reload).
-        return DeferredOperation(step, cleanup, max_ticks=50)
+        return DeferredOperation(step, cleanup, max_ticks=50, timer_ok=True)
 
 
     

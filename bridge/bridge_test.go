@@ -102,7 +102,7 @@ func testHandshakeAndCommands(t *testing.T, env ...string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Name != "AlsctlBridge" || info.ScriptVersion != "2.1.0" || !info.Has("set_tempo") || !info.Has("get_session_snapshot") {
+	if info.Name != "AlsctlBridge" || info.ScriptVersion != "2.2.0" || !info.Has("set_tempo") || !info.Has("get_session_snapshot") {
 		t.Fatalf("handshake %+v", info)
 	}
 
@@ -162,7 +162,10 @@ func TestInstallKeepsBackup(t *testing.T) {
 }
 
 type stats struct {
-	IOMode string         `json:"io_mode"`
+	IOMode  string `json:"io_mode"`
+	Latency map[string]struct {
+		Median float64 `json:"median"`
+	} `json:"latency_ms"`
 	Counts map[string]int `json:"counts"`
 	Timer  struct {
 		Running bool   `json:"running"`
@@ -271,5 +274,83 @@ func TestBridgeDefaults(t *testing.T) {
 	}
 	if m := median(t, c, 8); m > 40*time.Millisecond {
 		t.Errorf("default median %v", m)
+	}
+}
+
+func setTempo(t *testing.T, c *live.Client, tempo float64) (time.Duration, error) {
+	t.Helper()
+	start := time.Now()
+	_, err := c.Call(context.Background(), "set_tempo", map[string]any{"tempo": tempo})
+	return time.Since(start), err
+}
+
+// Writes Live applies at once are verified by a timer poll, between ticks.
+func TestDeferredVerifiedFromTimer(t *testing.T) {
+	c, _ := startScript(t)
+	getStats(t, c, "bridge_config", map[string]any{"reset_stats": true})
+	var total time.Duration
+	for i := 0; i < 6; i++ {
+		d, err := setTempo(t, c, 121+float64(i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		total += d
+	}
+	st := getStats(t, c, "get_bridge_stats", nil)
+	if st.Counts["deferred_done_timer"] < 6 {
+		t.Fatalf("counts %+v", st.Counts)
+	}
+	if avg := total / 6; avg > 40*time.Millisecond {
+		t.Errorf("set_tempo average %v, want a few ms", avg)
+	}
+}
+
+// A write Live applies only on its next tick is not a failure: the timer
+// leaves it to the tick, which verifies it. No rollback.
+func TestDeferredAsyncWriteWaitsForTick(t *testing.T) {
+	c, _ := startScript(t, "FAKE_TEMPO=async")
+	getStats(t, c, "bridge_config", map[string]any{"reset_stats": true})
+	for i := 0; i < 3; i++ {
+		if _, err := setTempo(t, c, 130+float64(i)); err != nil {
+			t.Fatalf("async write reported as failure: %v", err)
+		}
+	}
+	raw, err := c.Call(context.Background(), "get_session_info", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var info struct {
+		Tempo float64 `json:"tempo"`
+	}
+	json.Unmarshal(raw, &info)
+	if info.Tempo != 132 {
+		t.Fatalf("tempo %v, want 132 (no rollback)", info.Tempo)
+	}
+	st := getStats(t, c, "get_bridge_stats", nil)
+	if st.Counts["deferred_done_tick"] < 3 || st.Counts["deferred_done_timer"] != 0 {
+		t.Fatalf("counts %+v", st.Counts)
+	}
+}
+
+// A write that never lands is still reported as a failure, by the tick.
+func TestDeferredRealFailureStillDetected(t *testing.T) {
+	c, _ := startScript(t, "FAKE_TEMPO=stuck")
+	_, err := setTempo(t, c, 140)
+	var ce *live.CommandError
+	if !errors.As(err, &ce) || ce.Code != "mutation_failed" {
+		t.Fatalf("err = %v, want mutation_failed", err)
+	}
+}
+
+func TestPlaybackFromTimer(t *testing.T) {
+	c, _ := startScript(t)
+	for _, cmd := range []string{"start_playback", "stop_playback"} {
+		start := time.Now()
+		if _, err := c.Call(context.Background(), cmd, nil); err != nil {
+			t.Fatal(err)
+		}
+		if d := time.Since(start); d > 40*time.Millisecond {
+			t.Errorf("%s took %v", cmd, d)
+		}
 	}
 }

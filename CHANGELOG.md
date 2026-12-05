@@ -11,3 +11,4 @@
 - `alsctl live ping`, `alsctl live call`, `alsctl bridge install`, `alsctl bridge print`.
 - AlsctlBridge 2.1.0: socket served on Live's main thread plus a `Live.Base.Timer`; median round trip 300 ms → ~10 ms in Live 12.0. Pipelined commands, `get_bridge_stats`, `bridge_config`.
 - `alsctl live bench`, `live status`, `live wait`, `live restart` (macOS; normal quit only, never forced).
+- AlsctlBridge 2.2.0: verified writes, deletions, creations, playback and browser loads complete between ticks when Live already shows the effect; failures are still decided on Live's tick.
