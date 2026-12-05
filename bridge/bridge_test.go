@@ -43,7 +43,7 @@ func startScript(t *testing.T) (*live.Client, *syncBuffer) {
 	if err != nil {
 		t.Skip("python3 not found")
 	}
-	cmd := exec.Command(py, "-I", "testdata/fake_live.py", "AlsctlBridge/__init__.py")
+	cmd := exec.Command(py, "-I", "-B", "testdata/fake_live.py", "AlsctlBridge/__init__.py")
 	cmd.Env = append(os.Environ(), "HOME="+t.TempDir()) // no real safety config
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

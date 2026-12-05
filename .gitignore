@@ -32,3 +32,7 @@ _audit/
 *.test
 *.out
 .DS_Store
+
+# Python bytecode (the bridge tests import the script)
+__pycache__/
+*.pyc
