@@ -6,8 +6,8 @@ check against a local corpus of real sets (`ALSCTL_CORPUS`, never committed).
 | # | Milestone | Status |
 |---|---|---|
 | 1 | Container (gzip, atomic write, backups, Live-running lock), lossless XML tree, id spaces and allocator, `validate`, `inspect` | **done** |
-| 2 | Live bridge and MCP server: a Remote Script (Python, runs inside Live; forked from the MIT-licensed ableton-mcp with its notice kept) and `alsctl mcp`, a Go MCP server exposing both offline and live tools over one persistent connection | next |
-| 3 | Inferred schema per Live version (`alsctl schema infer`) and generated typed wrappers | |
+| 2 | Live bridge and MCP server: a Remote Script (Python, runs inside Live; forked from the MIT-licensed ableton-mcp with its notice kept) and `alsctl mcp`, a Go MCP server exposing both offline and live tools over one persistent connection | **done** |
+| 3 | Inferred schema per Live version (`alsctl schema infer`) and generated typed wrappers | next |
 | 4 | Tracks, mixer, routing, scenes, tempo, time signature, locators | |
 | 5 | Templates imported from your own sets (`alsctl templates import`), devices, parameters by name, VST2 presets | |
 | 6 | MIDI clips and notes (JSON and `.mid`), automation | |

@@ -9,3 +9,10 @@ are used here only to describe compatibility.
 
 The .als format description in docs/format.md was inferred from sets saved by
 the author's own copies of Live; it is not an official specification.
+
+Third-party code
+----------------
+bridge/AlsctlBridge/__init__.py and the tool descriptions in
+internal/mcpserver/livetools_gen.go are derived from ableton-mcp
+(https://github.com/ahujasid/ableton-mcp), Copyright (c) 2025 Siddharth Ahuja,
+licensed under the MIT License (bridge/AlsctlBridge/LICENSE-MIT).

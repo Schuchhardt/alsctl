@@ -7,8 +7,8 @@ safely and without opening Live. Open Live only to listen.
 > endorsed by or sponsored by Ableton AG.** "Ableton" and "Live" are trademarks
 > of Ableton AG, used here only to describe compatibility.
 
-Status: **early (milestone 1 of 8).** Reading, validating and lossless
-round-tripping work today. Editing commands land milestone by milestone; see
+Status: **early (milestone 2 of 8).** Reading, validating and lossless
+round-tripping work today, plus an MCP server and a bridge to a running Live. Editing commands land milestone by milestone; see
 [docs/roadmap.md](docs/roadmap.md).
 
 ## Why
@@ -32,7 +32,7 @@ refusal to write while Live is running.
 go install github.com/Schuchhardt/alsctl/cmd/alsctl@latest
 ```
 
-Requires Go 1.24 or later. Prebuilt binaries and a Homebrew formula will come
+Requires Go 1.25 or later. Prebuilt binaries and a Homebrew formula will come
 with the first release.
 
 ## Use
@@ -61,6 +61,40 @@ alsctl debug roundtrip Song.als    # parse + re-serialize, report byte identity
 | `envelope_targets_other_track`, `routing_to_missing_track` | high | |
 | `duplicate_track_name`, `many_disabled_notes` | medium | |
 | `samples_under_documents` | low | macOS permission trap |
+
+## Driving a running Live (MCP)
+
+Some work needs Live open: auditioning, loading browser devices, firing clips.
+For that alsctl ships **AlsctlBridge**, a Live Remote Script, and an MCP server.
+
+```sh
+alsctl bridge install              # copies AlsctlBridge into your User Library
+claude mcp add alsctl -- alsctl mcp  # or any MCP client: command `alsctl mcp`
+alsctl live ping                   # is Live answering?
+alsctl live call get_session_info  # one raw command, JSON result
+alsctl live call set_tempo '{"tempo": 124}'
+```
+
+Then in Live: *Settings > Link, Tempo & MIDI > Control Surface: AlsctlBridge.*
+
+`alsctl mcp` exposes:
+
+- **offline tools** (`als_inspect`, `als_validate`) that read `.als` files on
+  disk and never touch Live;
+- **live tools** (session, tracks, clips, notes, devices, browser, mixer,
+  routing, arrangement, transport) that act on the set open in Live, over one
+  persistent connection. Read-only tools are annotated as such.
+
+The bridge is derived from the MIT-licensed
+[ableton-mcp](https://github.com/ahujasid/ableton-mcp) Remote Script and speaks
+the same protocol on `127.0.0.1:9877`, so select only one of the two in Live.
+Changes from upstream (quiet log, light snapshots, no passive listeners, no
+warp-marker errors on MIDI clips) are listed in
+[bridge/AlsctlBridge/CHANGES.md](bridge/AlsctlBridge/CHANGES.md). Neither the
+bridge nor `alsctl mcp` sends telemetry.
+
+Live tools act on whatever set is open: a failed connection after a command was
+sent is reported as "outcome unknown" and never retried automatically.
 
 ## Guarantees
 
@@ -92,6 +126,9 @@ internal/xmltree/    lossless DOM and Live-style writer
 internal/ids/        id spaces, allocator, subtree cloning with reference remap
 pkg/als/             public API: LiveSet, Track, ...
 pkg/validate/        structural checks
+internal/live/       client for the Remote Script socket
+internal/mcpserver/  MCP server (offline and live tools)
+bridge/              AlsctlBridge Remote Script (embedded in the binary), installer
 testdata/fixtures/   small synthetic sets written for the tests
 contrib/python/      reference auditor in Python (the checks alsctl started from)
 docs/                format notes, roadmap

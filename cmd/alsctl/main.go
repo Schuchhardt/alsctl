@@ -58,7 +58,7 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	root.PersistentFlags().BoolVar(&g.json, "json", false, "print machine-readable JSON")
-	root.AddCommand(inspectCmd(g), validateCmd(g), debugCmd(g))
+	root.AddCommand(inspectCmd(g), validateCmd(g), mcpCmd(g), liveCmd(g), bridgeCmd(g), debugCmd(g))
 	return root
 }
 
@@ -74,30 +74,7 @@ func (g *globals) emit(v any, text func(w io.Writer)) error {
 
 // ---- inspect ----
 
-type trackSummary struct {
-	Index    int    `json:"index"`
-	Kind     string `json:"kind"`
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	GroupID  int64  `json:"group_id"`
-	Output   string `json:"output,omitempty"`
-	Devices  int    `json:"devices"`
-	Clips    int    `json:"arrangement_clips"`
-	Sessions int    `json:"session_clips"`
-}
-
-type inspectResult struct {
-	Path          string         `json:"path"`
-	Version       als.Version    `json:"version"`
-	Origin        string         `json:"writer"`
-	XMLBytes      int            `json:"xml_bytes"`
-	Tempo         float64        `json:"tempo,omitempty"`
-	TimeSignature string         `json:"time_signature,omitempty"`
-	Scenes        int            `json:"scenes"`
-	Locators      []als.Locator  `json:"locators"`
-	Tracks        []trackSummary `json:"tracks"`
-	Counts        map[string]int `json:"counts"`
-}
+type inspectResult = als.Summary
 
 func inspectCmd(g *globals) *cobra.Command {
 	return &cobra.Command{
@@ -109,35 +86,10 @@ func inspectCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			r := inspectResult{Path: args[0], Version: s.Version, Origin: string(s.Info.Origin), XMLBytes: s.Info.XMLSize,
-				Scenes: len(s.Scenes()), Locators: s.Locators(), Counts: map[string]int{}}
-			if t, ok := s.Tempo(); ok {
-				r.Tempo = t
-			}
-			if n, d, ok := s.TimeSignature(); ok {
-				r.TimeSignature = fmt.Sprintf("%d/%d", n, d)
-			}
-			for _, t := range s.Tracks() {
-				ts := trackSummary{Index: t.Index, Kind: t.Kind(), ID: t.ID(), Name: t.Name(), GroupID: t.GroupID(),
-					Output: t.OutputRouting(), Devices: len(t.Devices()), Clips: len(t.ArrangementClips())}
-				for _, slot := range t.ClipSlots() {
-					if v := slot.Find("ClipSlot/Value"); v != nil && len(v.Children) > 0 {
-						ts.Sessions++
-					}
-				}
-				r.Tracks = append(r.Tracks, ts)
-				r.Counts[t.Kind()]++
-				r.Counts["arrangement_clips"] += ts.Clips
-				r.Counts["session_clips"] += ts.Sessions
-			}
-			s.Doc.Root.Walk(func(n *xmltree.Node) bool {
-				if n.Name == "MidiNoteEvent" {
-					r.Counts["midi_notes"]++
-				}
-				return true
-			})
+			r := s.Summarize()
+			r.Path = args[0]
 			return g.emit(r, func(w io.Writer) {
-				fmt.Fprintf(w, "%s\n  %s (schema %s/%s), written by %s\n", r.Path, r.Version.Creator, r.Version.MajorVersion, r.Version.MinorVersion, r.Origin)
+				fmt.Fprintf(w, "%s\n  %s (schema %s/%s), written by %s\n", r.Path, r.Version.Creator, r.Version.MajorVersion, r.Version.MinorVersion, r.Writer)
 				if r.Tempo > 0 {
 					fmt.Fprintf(w, "  tempo %g BPM, %s\n", r.Tempo, r.TimeSignature)
 				}
