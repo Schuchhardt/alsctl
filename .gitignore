@@ -1,0 +1,34 @@
+# Never commit Live content: sets, presets, samples, analysis files.
+*.als
+*.adv
+*.adg
+*.alc
+*.agr
+*.ams
+*.asd
+*.wav
+*.aif
+*.aiff
+*.flac
+*.mp3
+*.fxp
+*.fxb
+Backup/
+Samples/
+Ableton Project Info/
+.alsctl/
+
+# Local corpus and audit material (developer's own sets).
+testdata/local/
+_audit/
+
+# Secrets
+.env
+.env.*
+
+# Build output
+/alsctl
+/dist/
+*.test
+*.out
+.DS_Store

@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ableton MajorVersion="5" MinorVersion="12.0_12049" SchemaChangeCount="7" Creator="Synthetic fixture" Revision="0">
+	<LiveSet>
+		<NextPointeeId Value="1010" />
+		<OverwriteProtectionNumber Value="3072" />
+		<Tracks>
+			<GroupTrack Id="10">
+				<Name>
+					<EffectiveName Value="Drums &amp; Bass" />
+					<UserName Value="Drums &amp; Bass" />
+				</Name>
+				<TrackGroupId Value="-1" />
+				<DeviceChain>
+					<AudioOutputRouting>
+						<Target Value="AudioOut/Main" />
+					</AudioOutputRouting>
+					<Mixer>
+						<Sends>
+							<TrackSendHolder Id="0">
+								<Send>
+									<Manual Value="0.0003162277571" />
+									<AutomationTarget Id="1001">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</Send>
+							</TrackSendHolder>
+						</Sends>
+						<Volume>
+							<Manual Value="1" />
+							<AutomationTarget Id="1002">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</Volume>
+					</Mixer>
+					<DeviceChain>
+						<Devices />
+					</DeviceChain>
+				</DeviceChain>
+				<Slots>
+					<GroupTrackSlot Id="0" />
+					<GroupTrackSlot Id="1" />
+				</Slots>
+			</GroupTrack>
+			<MidiTrack Id="11">
+				<Name>
+					<EffectiveName Value="Bass" />
+					<UserName Value="" />
+				</Name>
+				<TrackGroupId Value="10" />
+				<AutomationEnvelopes>
+					<Envelopes>
+						<AutomationEnvelope Id="0">
+							<EnvelopeTarget>
+								<PointeeId Value="1004" />
+							</EnvelopeTarget>
+							<Automation>
+								<Events>
+									<FloatEvent Id="0" Time="-63072000" Value="1" />
+									<FloatEvent Id="1" Time="16" Value="0.5" />
+								</Events>
+							</Automation>
+						</AutomationEnvelope>
+					</Envelopes>
+				</AutomationEnvelopes>
+				<DeviceChain>
+					<AudioOutputRouting>
+						<Target Value="AudioOut/GroupTrack" />
+					</AudioOutputRouting>
+					<Mixer>
+						<Sends>
+							<TrackSendHolder Id="0">
+								<Send>
+									<Manual Value="0.0003162277571" />
+									<AutomationTarget Id="1003">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</Send>
+							</TrackSendHolder>
+						</Sends>
+						<Volume>
+							<Manual Value="0.5" />
+							<AutomationTarget Id="1004">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</Volume>
+					</Mixer>
+					<MainSequencer>
+						<ClipSlotList>
+							<ClipSlot Id="0">
+								<ClipSlot>
+									<Value />
+								</ClipSlot>
+							</ClipSlot>
+							<ClipSlot Id="1">
+								<ClipSlot>
+									<Value />
+								</ClipSlot>
+							</ClipSlot>
+						</ClipSlotList>
+						<ClipTimeable>
+							<ArrangerAutomation>
+								<Events>
+									<MidiClip Id="0" Time="0">
+										<CurrentStart Value="0" />
+										<CurrentEnd Value="4" />
+										<Name Value="Line &quot;A&quot;&#x0A;two" />
+										<Notes>
+											<KeyTracks>
+												<KeyTrack Id="0">
+													<Notes>
+														<MidiNoteEvent Time="0" Duration="0.5" Velocity="100" VelocityDeviation="0" OffVelocity="64" Probability="1" IsEnabled="true" NoteId="1" />
+														<MidiNoteEvent Time="1" Duration="0.5" Velocity="90" VelocityDeviation="0" OffVelocity="64" Probability="1" IsEnabled="true" NoteId="2" />
+													</Notes>
+													<MidiKey Value="36" />
+												</KeyTrack>
+											</KeyTracks>
+											<PerNoteEventStore>
+												<EventLists />
+											</PerNoteEventStore>
+											<NoteProbabilityGroups />
+											<ProbabilityGroupIdGenerator>
+												<NextId Value="1" />
+											</ProbabilityGroupIdGenerator>
+											<NoteIdGenerator>
+												<NextId Value="3" />
+											</NoteIdGenerator>
+										</Notes>
+									</MidiClip>
+								</Events>
+							</ArrangerAutomation>
+						</ClipTimeable>
+					</MainSequencer>
+					<DeviceChain>
+						<Devices>
+							<PluginDevice Id="0">
+								<PluginDesc>
+									<VstPluginInfo Id="0">
+										<PlugName Value="SomeSynth" />
+										<Preset>
+											<VstPreset Id="0">
+												<Buffer>
+													0011223344556677
+													8899AABBCCDDEEFF
+												</Buffer>
+											</VstPreset>
+										</Preset>
+									</VstPluginInfo>
+								</PluginDesc>
+								<ParameterList>
+									<PluginFloatParameter Id="0">
+										<ParameterId Value="0" />
+										<ParameterValue>
+											<Manual Value="0.25" />
+											<AutomationTarget Id="1005">
+												<LockEnvelope Value="0" />
+											</AutomationTarget>
+										</ParameterValue>
+									</PluginFloatParameter>
+								</ParameterList>
+							</PluginDevice>
+						</Devices>
+					</DeviceChain>
+				</DeviceChain>
+			</MidiTrack>
+			<ReturnTrack Id="12">
+				<Name>
+					<EffectiveName Value="A-Reverb" />
+					<UserName Value="" />
+				</Name>
+				<TrackGroupId Value="-1" />
+				<DeviceChain>
+					<AudioOutputRouting>
+						<Target Value="AudioOut/Main" />
+					</AudioOutputRouting>
+					<Mixer>
+						<Sends>
+							<TrackSendHolder Id="0">
+								<Send>
+									<Manual Value="0.0003162277571" />
+									<AutomationTarget Id="1006">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</Send>
+							</TrackSendHolder>
+						</Sends>
+					</Mixer>
+					<DeviceChain>
+						<Devices />
+					</DeviceChain>
+				</DeviceChain>
+			</ReturnTrack>
+		</Tracks>
+		<MainTrack>
+			<AutomationEnvelopes>
+				<Envelopes>
+					<AutomationEnvelope Id="0">
+						<EnvelopeTarget>
+							<PointeeId Value="1007" />
+						</EnvelopeTarget>
+						<Automation>
+							<Events>
+								<FloatEvent Id="0" Time="-63072000" Value="120" />
+							</Events>
+						</Automation>
+					</AutomationEnvelope>
+					<AutomationEnvelope Id="1">
+						<EnvelopeTarget>
+							<PointeeId Value="1008" />
+						</EnvelopeTarget>
+						<Automation>
+							<Events>
+								<EnumEvent Id="0" Time="-63072000" Value="201" />
+							</Events>
+						</Automation>
+					</AutomationEnvelope>
+				</Envelopes>
+			</AutomationEnvelopes>
+			<DeviceChain>
+				<AudioOutputRouting>
+					<Target Value="AudioOut/External/S0" />
+				</AudioOutputRouting>
+				<Mixer>
+					<Sends />
+					<Tempo>
+						<Manual Value="120" />
+						<AutomationTarget Id="1007">
+							<LockEnvelope Value="0" />
+						</AutomationTarget>
+					</Tempo>
+					<TimeSignature>
+						<Manual Value="201" />
+						<AutomationTarget Id="1008">
+							<LockEnvelope Value="0" />
+						</AutomationTarget>
+					</TimeSignature>
+				</Mixer>
+			</DeviceChain>
+		</MainTrack>
+		<Scenes>
+			<Scene Id="0">
+				<Name Value="Intro" />
+			</Scene>
+			<Scene Id="1">
+				<Name Value="Drop" />
+			</Scene>
+		</Scenes>
+		<Locators>
+			<Locators>
+				<Locator Id="0">
+					<Time Value="0" />
+					<Name Value="Intro" />
+				</Locator>
+				<Locator Id="1">
+					<Time Value="32" />
+					<Name Value="Drop" />
+				</Locator>
+			</Locators>
+		</Locators>
+		<Annotation></Annotation>
+	</LiveSet>
+</Ableton>

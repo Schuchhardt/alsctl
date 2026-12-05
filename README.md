@@ -1,0 +1,109 @@
+# alsctl
+
+Inspect, validate and edit Ableton Live sets (`.als`) from the command line,
+safely and without opening Live. Open Live only to listen.
+
+> **alsctl is an independent open-source project. It is not affiliated with,
+> endorsed by or sponsored by Ableton AG.** "Ableton" and "Live" are trademarks
+> of Ableton AG, used here only to describe compatibility.
+
+Status: **early (milestone 1 of 8).** Reading, validating and lossless
+round-tripping work today. Editing commands land milestone by milestone; see
+[docs/roadmap.md](docs/roadmap.md).
+
+## Why
+
+Scripts that edit `.als` files with ad-hoc XML code tend to break sets in ways
+Live only reports when it loads them, or by crashing:
+
+- new ids created as `len(list)` collide after a deletion ("Non-unique list ids");
+- cloned tracks or devices keep automation pointing at the original;
+- a track taken out of a group still routes to `AudioOut/GroupTrack` (crash on load);
+- the main track loses its Tempo/TimeSignature envelopes (crash on load);
+- a half-written file, or Live saving over a file a script just rewrote.
+
+alsctl treats the set like a database: a lossless document model, one place that
+allocates ids, validation before every write, atomic writes with backups, and a
+refusal to write while Live is running.
+
+## Install
+
+```sh
+go install github.com/Schuchhardt/alsctl/cmd/alsctl@latest
+```
+
+Requires Go 1.24 or later. Prebuilt binaries and a Homebrew formula will come
+with the first release.
+
+## Use
+
+```sh
+alsctl inspect Song.als            # version, tempo, tracks, scenes, locators
+alsctl inspect --json Song.als     # same, machine-readable
+alsctl validate Song.als           # exit 1 on high/critical problems
+alsctl validate --fail-on medium --check-files *.als
+alsctl debug roundtrip Song.als    # parse + re-serialize, report byte identity
+```
+
+`validate` checks, among others:
+
+| Code | Severity | What |
+|---|---|---|
+| `duplicate_pointee_id` | critical | an automation/modulation target id used twice |
+| `next_pointee_id` | critical | `NextPointeeId` not above the largest target id |
+| `non_unique_list_id` | critical | two siblings share an `Id` |
+| `broken_pointee_ref` | critical | an automation envelope points at nothing |
+| `duplicate_note_id` / `note_id_generator` | critical | MIDI note ids out of order |
+| `ungrouped_track_routed_to_group` | critical | crashes Live on load |
+| `track_group_missing`, `duplicate_track_id` | critical | |
+| `clipslots_vs_scenes`, `sends_vs_returns` | high | slot / send counts out of step |
+| `main_envelope_missing` | high | main track lacks Tempo or TimeSignature envelope |
+| `envelope_targets_other_track`, `routing_to_missing_track` | high | |
+| `duplicate_track_name`, `many_disabled_notes` | medium | |
+| `samples_under_documents` | low | macOS permission trap |
+
+## Guarantees
+
+- **Lossless.** An unmodified set is written back byte for byte, including sets
+  written by other tools and Live 8 sets with CRLF line endings. Edited nodes are
+  laid out the way Live writes them.
+- **Atomic.** Writes go to a temporary file in the same folder, are fsynced and
+  renamed over the original. A timestamped copy of the previous file goes to
+  `.alsctl/backups/` next to the set.
+- **No surprises with Live.** Writing is refused while Live is running (unless
+  `--force`), and refused if the file changed on disk since it was read.
+
+## Limits
+
+- Third-party plug-in state (VST2 `Buffer`, VST3 and AU state) is an opaque blob.
+  alsctl can swap a whole preset and set parameters Live already exposes in the
+  set; anything else needs Live.
+- Rendering, bouncing and sample analysis (`.asd`, warping) need Live.
+- The format is undocumented. Everything alsctl knows was inferred from real
+  sets; see [docs/format.md](docs/format.md). Tested with Live 12.0 sets, and
+  Live 8.1 sets for reading.
+
+## Repository layout
+
+```
+cmd/alsctl/          CLI
+internal/container/  gzip, atomic write, backups, Live-running check
+internal/xmltree/    lossless DOM and Live-style writer
+internal/ids/        id spaces, allocator, subtree cloning with reference remap
+pkg/als/             public API: LiveSet, Track, ...
+pkg/validate/        structural checks
+testdata/fixtures/   small synthetic sets written for the tests
+contrib/python/      reference auditor in Python (the checks alsctl started from)
+docs/                format notes, roadmap
+```
+
+Tests run against synthetic fixtures only. To also check your own sets (they are
+never committed), point `ALSCTL_CORPUS` at a folder of copies:
+
+```sh
+ALSCTL_CORPUS=~/als-copies go test ./... -run Corpus -bench Corpus
+```
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

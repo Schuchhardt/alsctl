@@ -1,0 +1,110 @@
+# The .als format, as observed
+
+Ableton does not publish a schema for Live sets. Everything here was inferred
+from real sets saved by Live 8.1 and Live 12.0. Statements marked
+**(hypothesis)** have not been confirmed.
+
+## Container
+
+- An `.als` (and `.adv`, `.adg`) file is a gzip stream of UTF-8 XML, no BOM.
+- Live writes the gzip header with no file name, `MTIME=0`, `XFL=0` and `OS=3`.
+  Python's `gzip.open` writes a file name, a timestamp and `OS=255`; Live accepts
+  both.
+- The XML starts with `<?xml version="1.0" encoding="UTF-8"?>` and ends with a
+  line break. Live 8 sets saved on Windows use CRLF.
+
+## Root and version
+
+```xml
+<Ableton MajorVersion="5" MinorVersion="12.0_12049" SchemaChangeCount="7"
+         Creator="Ableton Live 12.0" Revision="…">
+  <LiveSet> … </LiveSet>
+</Ableton>
+```
+
+Live 8.1: `MajorVersion="4" MinorVersion="8.1_226"`, `MasterTrack` instead of
+`MainTrack`, no `NextPointeeId`, automation stored inline in each parameter.
+
+## XML subset
+
+- One element per line, one tab of indentation per level.
+- Empty elements are written `<Name Attr="…" />` (space before the slash); a
+  few are written `<Name></Name>`.
+- Attribute values use `&quot;`, `&amp;`, `&lt;`, `&gt;` and `&#x0A;` for line
+  breaks. Files written by Python's ElementTree use `&#10;`.
+- Text appears only in leaf elements holding hex blobs (`Buffer` for VST2 state,
+  `Data` in Live 8). No comments, CDATA, processing instructions or DOCTYPE.
+
+## Identifiers
+
+There are two id spaces:
+
+1. **Pointee space (global).** The `Id` attribute of elements whose name ends in
+   `Target` (`AutomationTarget`, `ModulationTarget`, `VolumeModulationTarget`, …),
+   of `Pointee`, and of `ControllerTargets.N`. Unique in the whole document.
+   `LiveSet/NextPointeeId` holds the next free value and must be greater than all
+   of them.
+2. **List-local space.** Every other `Id` attribute (tracks, clip slots, clips,
+   automation envelopes, events, scenes, locators, devices, …) only needs to be
+   unique among its siblings. Live rejects duplicates with "Non-unique list ids".
+   Ids are not necessarily contiguous: never allocate one as `len(list)`.
+
+MIDI notes: `MidiNoteEvent@NoteId` is unique within a `MidiClip`, and
+`MidiClip/Notes/NoteIdGenerator/NextId` must be greater than every `NoteId`.
+
+## References
+
+| From | To |
+|---|---|
+| `AutomationEnvelope/EnvelopeTarget/PointeeId@Value` | a pointee `Id` on the same track |
+| `TrackGroupId@Value` | `GroupTrack@Id`, or `-1` |
+| `DeviceChain/AudioOutputRouting/Target@Value` | `AudioOut/Main`, `AudioOut/GroupTrack` (only inside a group), `AudioOut/Track.N/…` (track `Id` N) |
+| `Mixer/Sends/TrackSendHolder` | one per `ReturnTrack`, in order |
+| `ClipSlotList/ClipSlot` (audio, MIDI) and `Slots/GroupTrackSlot` (group) | one per `Scene` |
+
+## Track layout (Live 12)
+
+```
+Tracks/{AudioTrack,MidiTrack,GroupTrack,ReturnTrack}@Id
+  Name/EffectiveName, Name/UserName
+  TrackGroupId
+  AutomationEnvelopes/Envelopes/AutomationEnvelope@Id
+    EnvelopeTarget/PointeeId
+    Automation/Events/{FloatEvent,EnumEvent,BoolEvent}@Id@Time@Value
+  DeviceChain/
+    AudioOutputRouting/Target
+    Mixer/{Volume,Pan,Sends/TrackSendHolder/Send}/{Manual,AutomationTarget}
+    MainSequencer/ClipSlotList/ClipSlot
+    MainSequencer/ClipTimeable/ArrangerAutomation/Events/MidiClip   (MIDI)
+    MainSequencer/Sample/ArrangerAutomation/Events/AudioClip        (audio)
+    DeviceChain/Devices/…
+MainTrack/DeviceChain/Mixer/{Tempo,TimeSignature}/{Manual,AutomationTarget}
+Scenes/Scene@Id
+Locators/Locators/Locator@Id {Time, Name}
+```
+
+The first event of every envelope sits at `Time="-63072000"` and holds the
+default value. The main track always has envelopes for Tempo and TimeSignature;
+sets without them crashed Live 12 on load.
+
+`TimeSignature/Manual` encodes the signature as one integer. Only `201` (4/4) has
+been observed; `99·log2(denominator) + numerator − 1` fits it **(hypothesis)**.
+
+## Known crash causes
+
+From failures seen in practice:
+
+- duplicate list ids (Live refuses the set);
+- an ungrouped track routed to `AudioOut/GroupTrack` (crash);
+- the main track missing its Tempo/TimeSignature envelopes (crash);
+- a VST2 `PluginDevice` copied to another track with an empty `ParameterList`
+  while `LastSelectedTimeableIndex` still pointed into it (crash on restore,
+  **hypothesis** on the exact cause).
+
+## Plug-ins
+
+VST2 devices keep their whole state in `PluginDesc/VstPluginInfo/Preset/VstPreset/Buffer`
+as upper-case hex, 80 characters per line. For a plug-in that stores its state as
+an `.fxp` chunk (`CcnK`/`FPCh`), the chunk starts at byte 60 and its length is the
+big-endian int at bytes 56–60. `ParameterList/PluginFloatParameter` lists only the
+parameters configured in Live.
