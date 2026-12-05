@@ -73,7 +73,15 @@ claude mcp add alsctl -- alsctl mcp  # or any MCP client: command `alsctl mcp`
 alsctl live ping                   # is Live answering?
 alsctl live call get_session_info  # one raw command, JSON result
 alsctl live call set_tempo '{"tempo": 124}'
+alsctl live bench                  # latency of a read-only command
+alsctl live status                 # Live pid and start time, bridge version, open set
+alsctl live wait --version 2.1.0   # block until the bridge answers
+alsctl live restart                # macOS: quit Live normally, start it, wait for the bridge
 ```
+
+`live restart` never force-quits: Live still asks before discarding unsaved
+changes and the command waits for your answer. It refuses while a saved set is
+open unless you pass `--allow-saved-set`.
 
 Then in Live: *Settings > Link, Tempo & MIDI > Control Surface: AlsctlBridge.*
 
@@ -92,6 +100,11 @@ Changes from upstream (quiet log, light snapshots, no passive listeners, no
 warp-marker errors on MIDI clips) are listed in
 [bridge/AlsctlBridge/CHANGES.md](bridge/AlsctlBridge/CHANGES.md). Neither the
 bridge nor `alsctl mcp` sends telemetry.
+
+The bridge serves its socket on Live's main thread and polls between Live's
+~100 ms display ticks with a `Live.Base.Timer`. Measured in Live 12.0 over one
+connection, the median round trip went from 300 ms (upstream design) to about
+10 ms.
 
 Live tools act on whatever set is open: a failed connection after a command was
 sent is reported as "outcome unknown" and never retried automatically.

@@ -1,13 +1,15 @@
 """Run the AlsctlBridge Remote Script outside Live, for tests.
 
-Stubs the tiny part of Live's _Framework and Song API the tests touch, starts
-the script's socket server on an ephemeral 127.0.0.1 port (never 9877), prints
-"READY <port>" and pumps update_display() on the main thread, the way Live does,
-until stdin closes.
+Stubs the tiny part of Live's _Framework, Live.Base.Timer and Song API the
+tests touch, starts the script's socket server on an ephemeral 127.0.0.1 port
+(never 9877), prints "READY <port>" and pumps update_display() on the main
+thread every FAKE_TICK_MS (default 100, like Live), firing started timers about
+every millisecond, until stdin closes.
 
 usage: python3 -I fake_live.py PATH/TO/AlsctlBridge/__init__.py
 """
 import importlib.util
+import os
 import sys
 import threading
 import time
@@ -71,7 +73,26 @@ class ControlSurface(object):
         pass
 
 
+class FakeTimer(object):
+    instances = []
+
+    def __init__(self, callback=None, interval=1, repeat=False):
+        self.callback = callback
+        self.interval = interval
+        self.running = False
+        FakeTimer.instances.append(self)
+
+    def start(self):
+        self.running = True
+
+    def stop(self):
+        self.running = False
+
+
 def main():
+    live = types.ModuleType("Live")
+    live.Base = types.SimpleNamespace(Timer=FakeTimer)
+    sys.modules["Live"] = live
     framework = types.ModuleType("_Framework")
     cs = types.ModuleType("_Framework.ControlSurface")
     cs.ControlSurface = ControlSurface
@@ -98,10 +119,18 @@ def main():
         done.set()
 
     threading.Thread(target=watch_stdin, daemon=True).start()
+    tick = float(os.environ.get("FAKE_TICK_MS", "100")) / 1000.0
     deadline = time.time() + 120
+    next_tick = time.time()
     while not done.is_set() and time.time() < deadline:
-        surface.update_display()
-        time.sleep(0.005)
+        now = time.time()
+        if now >= next_tick:
+            surface.update_display()
+            next_tick = now + tick
+        for timer in list(FakeTimer.instances):
+            if timer.running:
+                timer.callback()
+        time.sleep(0.001)
     surface.disconnect()
 
 

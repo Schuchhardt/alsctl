@@ -41,12 +41,13 @@ func main() {
 }
 
 type globals struct {
-	json bool
-	out  io.Writer
+	json   bool
+	out    io.Writer
+	errOut io.Writer
 }
 
 func newRoot(stdout, stderr io.Writer) *cobra.Command {
-	g := &globals{out: stdout}
+	g := &globals{out: stdout, errOut: stderr}
 	root := &cobra.Command{
 		Use:           "alsctl",
 		Short:         "Inspect and edit Ableton Live sets (.als) safely, without opening Live",

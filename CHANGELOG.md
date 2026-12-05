@@ -9,3 +9,5 @@
 - AlsctlBridge Remote Script, derived from ableton-mcp 1.9.0 (MIT): quiet log, light `get_session_snapshot` by default, passive listeners off, no warp-marker errors on MIDI clips, config in `~/.config/alsctl/`.
 - `alsctl mcp`: MCP server over stdio with offline tools (`als_inspect`, `als_validate`) and live tools forwarded to the bridge over one persistent connection; no telemetry.
 - `alsctl live ping`, `alsctl live call`, `alsctl bridge install`, `alsctl bridge print`.
+- AlsctlBridge 2.1.0: socket served on Live's main thread plus a `Live.Base.Timer`; median round trip 300 ms → ~10 ms in Live 12.0. Pipelined commands, `get_bridge_stats`, `bridge_config`.
+- `alsctl live bench`, `live status`, `live wait`, `live restart` (macOS; normal quit only, never forced).

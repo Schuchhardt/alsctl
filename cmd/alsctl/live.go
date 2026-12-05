@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 
 	"github.com/Schuchhardt/alsctl/bridge"
 	"github.com/Schuchhardt/alsctl/internal/live"
+	"github.com/Schuchhardt/alsctl/internal/liveapp"
 	"github.com/Schuchhardt/alsctl/internal/mcpserver"
 )
 
@@ -64,6 +66,34 @@ func liveCmd(g *globals) *cobra.Command {
 			})
 		},
 	})
+	var benchN int
+	bench := &cobra.Command{
+		Use:   "bench [COMMAND]",
+		Short: "Time a read-only command over one connection (default get_script_info)",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			command := "get_script_info"
+			if len(args) == 1 {
+				command = args[0]
+			}
+			if !strings.HasPrefix(command, "get_") {
+				return fmt.Errorf("bench only runs read-only get_* commands, not %q", command)
+			}
+			c := client()
+			defer c.Close()
+			res, err := benchmark(cmd.Context(), c, command, benchN)
+			if err != nil {
+				return err
+			}
+			return g.emit(res, func(w io.Writer) {
+				fmt.Fprintf(w, "%s x%d over one connection: min %.1f ms, median %.1f ms, p95 %.1f ms, max %.1f ms\n",
+					command, res.N, res.MinMS, res.MedianMS, res.P95MS, res.MaxMS)
+			})
+		},
+	}
+	bench.Flags().IntVarP(&benchN, "count", "n", 20, "number of calls")
+	l.AddCommand(bench)
+	l.AddCommand(liveStatusCmd(g, &addr), liveWaitCmd(g, &addr), liveRestartCmd(g, &addr))
 	l.AddCommand(&cobra.Command{
 		Use:   "call COMMAND [PARAMS_JSON|-]",
 		Short: "Send one raw command (params as a JSON object, or - to read it from stdin)",
@@ -158,4 +188,203 @@ func bridgeCmd(g *globals) *cobra.Command {
 		},
 	})
 	return b
+}
+
+type benchResult struct {
+	Command  string  `json:"command"`
+	N        int     `json:"n"`
+	MinMS    float64 `json:"min_ms"`
+	MedianMS float64 `json:"median_ms"`
+	P95MS    float64 `json:"p95_ms"`
+	MaxMS    float64 `json:"max_ms"`
+}
+
+func benchmark(ctx context.Context, c *live.Client, command string, n int) (benchResult, error) {
+	if n < 1 {
+		n = 1
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	// Connect and warm up outside the measurement.
+	if _, err := c.Call(ctx, command, nil); err != nil {
+		return benchResult{}, err
+	}
+	xs := make([]float64, 0, n)
+	for i := 0; i < n; i++ {
+		start := time.Now()
+		if _, err := c.Call(ctx, command, nil); err != nil {
+			return benchResult{}, err
+		}
+		xs = append(xs, float64(time.Since(start).Microseconds())/1000)
+	}
+	sort.Float64s(xs)
+	return benchResult{Command: command, N: n, MinMS: xs[0], MedianMS: xs[n/2],
+		P95MS: xs[min(n-1, n*95/100)], MaxMS: xs[n-1]}, nil
+}
+
+type liveStatus struct {
+	Running bool             `json:"running"`
+	Process *liveapp.Process `json:"process,omitempty"`
+	Bridge  *live.ScriptInfo `json:"bridge,omitempty"`
+	IOMode  string           `json:"io_mode,omitempty"`
+	SetName *string          `json:"set_name,omitempty"`
+	Error   string           `json:"bridge_error,omitempty"`
+}
+
+func readStatus(ctx context.Context, addr string) (liveStatus, error) {
+	var st liveStatus
+	p, err := liveapp.Find(ctx)
+	if err != nil {
+		return st, err
+	}
+	st.Running, st.Process = p != nil, p
+	c := live.NewClient(addr)
+	c.DialTimeout, c.Timeout = time.Second, 3*time.Second
+	defer c.Close()
+	info, err := c.Ping(ctx)
+	if err != nil {
+		st.Error = err.Error()
+		return st, nil
+	}
+	st.Bridge = &info
+	if raw, err := c.Call(ctx, "get_script_info", nil); err == nil {
+		var x struct {
+			IOMode string `json:"io_mode"`
+		}
+		_ = json.Unmarshal(raw, &x)
+		st.IOMode = x.IOMode
+	}
+	if raw, err := c.Call(ctx, "get_session_info", nil); err == nil {
+		var x struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(raw, &x) == nil {
+			st.SetName = &x.Name
+		}
+	}
+	return st, nil
+}
+
+func liveStatusCmd(g *globals, addr *string) *cobra.Command {
+	return &cobra.Command{
+		Use:   "status",
+		Short: "Is Live running (pid, start time), does the bridge answer, which set is open",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			st, err := readStatus(ctxOf(cmd), *addr)
+			if err != nil {
+				return err
+			}
+			return g.emit(st, func(w io.Writer) {
+				if !st.Running {
+					fmt.Fprintln(w, "Live is not running")
+				} else {
+					fmt.Fprintf(w, "Live running, pid %d, started %s\n", st.Process.PID, st.Process.Started.Format(time.DateTime))
+				}
+				if st.Bridge != nil {
+					name := "(unsaved)"
+					if st.SetName != nil && *st.SetName != "" {
+						name = *st.SetName
+					}
+					fmt.Fprintf(w, "bridge %s %s, io %s, set %s\n", st.Bridge.Name, st.Bridge.ScriptVersion, st.IOMode, name)
+				} else {
+					fmt.Fprintf(w, "bridge not answering: %s\n", st.Error)
+				}
+			})
+		},
+	}
+}
+
+func liveWaitCmd(g *globals, addr *string) *cobra.Command {
+	var version string
+	var timeout time.Duration
+	cmd := &cobra.Command{
+		Use:   "wait",
+		Short: "Wait until Live's bridge answers (optionally a given script version)",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a := *addr
+			if a == "" {
+				a = live.Addr()
+			}
+			info, err := liveapp.WaitBridge(ctxOf(cmd), a, version, timeout)
+			if err != nil {
+				return err
+			}
+			return g.emit(info, func(w io.Writer) {
+				fmt.Fprintf(w, "%s %s ready\n", info.Name, info.ScriptVersion)
+			})
+		},
+	}
+	cmd.Flags().StringVar(&version, "version", "", "wait for this script version")
+	cmd.Flags().DurationVar(&timeout, "timeout", 3*time.Minute, "give up after")
+	return cmd
+}
+
+func liveRestartCmd(g *globals, addr *string) *cobra.Command {
+	var quitTimeout, startTimeout time.Duration
+	var allowSaved bool
+	var version string
+	cmd := &cobra.Command{
+		Use:   "restart",
+		Short: "Quit Live normally, start it again and wait for the bridge (macOS)",
+		Long: "Asks Live to quit through the application (never a forced kill), so Live still asks\n" +
+			"before discarding unsaved changes; the command waits for that answer. Refuses when a\n" +
+			"saved set is open, or when the bridge cannot tell which set is open, unless\n" +
+			"--allow-saved-set. Then starts Live and waits for the bridge.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := ctxOf(cmd)
+			a := *addr
+			if a == "" {
+				a = live.Addr()
+			}
+			st, err := readStatus(ctx, a)
+			if err != nil {
+				return err
+			}
+			if st.Running {
+				switch {
+				case allowSaved:
+				case st.Bridge == nil:
+					return fmt.Errorf("Live is running but the bridge does not answer, so the open set is unknown; quit Live yourself or pass --allow-saved-set")
+				case st.SetName != nil && *st.SetName != "":
+					return fmt.Errorf("the saved set %q is open; save and close it yourself, or pass --allow-saved-set", *st.SetName)
+				}
+				fmt.Fprintf(g.errOut, "asking Live (pid %d) to quit...\n", st.Process.PID)
+				err := liveapp.Quit(ctx, quitTimeout, 5*time.Second, func() {
+					fmt.Fprintln(g.errOut, "Live is still open: it is probably asking whether to save the set. Answer it in Live; waiting.")
+				})
+				if err != nil {
+					return err
+				}
+			}
+			fmt.Fprintln(g.errOut, "starting Live...")
+			if err := liveapp.Launch(ctx); err != nil {
+				return err
+			}
+			info, err := liveapp.WaitBridge(ctx, a, version, startTimeout)
+			if err != nil {
+				return err
+			}
+			p, _ := liveapp.Find(ctx)
+			res := map[string]any{"bridge": info, "process": p}
+			return g.emit(res, func(w io.Writer) {
+				fmt.Fprintf(w, "Live restarted (pid %d), %s %s ready\n", p.PID, info.Name, info.ScriptVersion)
+			})
+		},
+	}
+	cmd.Flags().DurationVar(&quitTimeout, "quit-timeout", 3*time.Minute, "how long to wait for Live to quit (e.g. for you to answer a save dialog)")
+	cmd.Flags().DurationVar(&startTimeout, "start-timeout", 3*time.Minute, "how long to wait for the bridge after starting Live")
+	cmd.Flags().BoolVar(&allowSaved, "allow-saved-set", false, "restart even when a saved set is open (Live still asks before discarding changes)")
+	cmd.Flags().StringVar(&version, "version", "", "wait for this bridge script version")
+	return cmd
+}
+
+func ctxOf(cmd *cobra.Command) context.Context {
+	if ctx := cmd.Context(); ctx != nil {
+		return ctx
+	}
+	return context.Background()
 }

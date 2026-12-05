@@ -17,8 +17,27 @@ Upstream: https://github.com/ahujasid/ableton-mcp (MIT, see LICENSE-MIT).
   `ALSCTL_BRIDGE_PASSIVE=1`.
 - Safety configuration is read from `~/.config/alsctl/safety.json`
   (or `ALSCTL_SAFETY_CONFIG`; `ABLETON_MCP_SAFETY_CONFIG` still works).
-- `get_script_info` reports `name: AlsctlBridge`, `script_version: 2.0.0` and
-  `based_on`.
+- `get_script_info` reports `name: AlsctlBridge`, `script_version`, `based_on`
+  and `io_mode`.
+- 2.1.0: sockets are served on Live's main thread (`ALSCTL_BRIDGE_IO=main`, the
+  default): non-blocking accept/read/write from `update_display`, so a command
+  is read, executed and answered in the same callback. The original
+  thread-per-client design (`ALSCTL_BRIDGE_IO=threads`) needed several Live
+  ticks per command because Python threads inside Live only run while Live runs
+  Python: 300 ms median per command over one connection in Live 12.
+- 2.1.0: `Live.Base.Timer` polls between ticks, on by default
+  (`ALSCTL_BRIDGE_TIMER=0` or `bridge_config {"timer_interval": 0}` turns it
+  off). It fires about every 10 ms in Live 12.0. Timer polls may start any
+  command (`timer_exec`: `all`, `read_only`, `none`); multi-tick operations
+  (verified property writes, track creation, playback) are still advanced only
+  by `update_display`, so they finish on the next tick.
+- Measured in Live 12.0, one connection, empty set: median per command 300 ms
+  (2.0.0) → 100 ms (main-thread I/O) → 10 ms (with the timer).
+  `create_clip`, `add_notes_to_clip`, `set_clip_name` run in < 2 ms inside the
+  script; `set_tempo` and other verified writes take up to one tick more.
+- 2.1.0: several commands sent in one write are all answered, in order.
+- 2.1.0: `get_bridge_stats` (tick and timer periods, per-command latency inside
+  the script, Live.Base.Timer probe) and `bridge_config`. Neither touches the set.
 
 No telemetry is sent by this script (the upstream script sends none either; the
 upstream MCP server does, and alsctl does not use it).

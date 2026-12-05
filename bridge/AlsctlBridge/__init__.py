@@ -47,7 +47,7 @@ EXPECTED_COMMAND_ERRORS = (ValueError, IndexError)
 
 # Bumped whenever the TCP command surface changes; the MCP server compares
 # this to EXPECTED_REMOTE_SCRIPT_VERSION.
-SCRIPT_VERSION = "2.0.0"
+SCRIPT_VERSION = "2.1.0"
 BASED_ON = "ableton-mcp remote script 1.9.0"
 
 # Per-connection and per-command lines in Live's Log.txt (4 per command in the
@@ -57,6 +57,28 @@ VERBOSE_LOG = os.environ.get("ALSCTL_BRIDGE_VERBOSE") == "1"
 # record a dataset, so they are off: no listeners on every track and clip.
 PASSIVE_LISTENERS = os.environ.get("ALSCTL_BRIDGE_PASSIVE") == "1"
 PROTOCOL_VERSION = 1
+
+# How sockets are served.
+#   "main" (default): the listening socket and every client socket are
+#     non-blocking and serviced on Live's main thread, from update_display and,
+#     when enabled, from a Live.Base.Timer. A command is read, executed and
+#     answered in the same callback.
+#   "threads": the original design, one thread per client handing commands to
+#     the main thread. Inside Live, Python threads only run while Live is
+#     executing Python, so each hand-off waits for a tick (~100 ms): measured
+#     400-700 ms per command in Live 12.
+IO_MODE = os.environ.get("ALSCTL_BRIDGE_IO", "main")
+# Live.Base.Timer(callback, interval:int, repeat, start) interval for extra
+# polls between ticks; 0 disables the timer. Measured in Live 12.0: interval 1
+# and 5 both fire every ~10 ms (the timer's floor), 10 every 10-20 ms; no
+# measurable CPU cost while idle.
+TIMER_INTERVAL = int(os.environ.get("ALSCTL_BRIDGE_TIMER", "1") or 0)
+# Which commands a timer poll may start: "all", "read_only" (mutating commands
+# wait for the next update_display tick) or "none". Multi-tick operations
+# (verified property writes, track creation, playback) are always advanced by
+# update_display only, since they count Live ticks.
+TIMER_EXEC = os.environ.get("ALSCTL_BRIDGE_TIMER_EXEC", "all")
+BRIDGE_COMMANDS = ("get_bridge_stats", "bridge_config")
 
 SCRIPT_CAPABILITIES = [
     "get_locators",
@@ -129,6 +151,27 @@ INTEGRATION_COMMANDS = {
     "set_track_mixer": ("_cmd_set_track_mixer", True),
 }
 SCRIPT_CAPABILITIES += sorted(INTEGRATION_COMMANDS)
+SCRIPT_CAPABILITIES += list(BRIDGE_COMMANDS)
+
+
+def _percentiles(values):
+    if not values:
+        return None
+    xs = sorted(values)
+    def at(q):
+        return round(xs[min(len(xs) - 1, int(q * len(xs)))], 2)
+    return {"n": len(xs), "min": round(xs[0], 2), "median": at(0.5), "p95": at(0.95), "max": round(xs[-1], 2)}
+
+
+class _IOClient(object):
+    """A client socket served on Live's main thread."""
+
+    def __init__(self, sock):
+        self.sock = sock
+        self.inbuf = b""
+        self.outbuf = bytearray()
+        self.pending = []  # [(request, received_at)] answered in order
+        self.closed = False
 
 # Queue bounds limit the work accepted and executed during one Live callback.
 MAX_PENDING_COMMANDS = 64
@@ -359,6 +402,12 @@ class _CommandRequest(object):
         with self._lock:
             self._cancel(message)
 
+    def fail_now(self, response):
+        with self._lock:
+            self._state = "complete"
+            self.response = response
+            self.completed.set()
+
 
 # ── Note validation (pure; no Live dependency so it can be unit-tested) ──────
 
@@ -533,6 +582,7 @@ class AlsctlBridge(ControlSurface):
         self._song_passive_callbacks = []
         
         self._initialize_command_dispatch()
+        self._init_io_state()
 
         # Start the socket server
         self.start_server()
@@ -554,7 +604,9 @@ class AlsctlBridge(ControlSurface):
         """Called when Ableton closes or the control surface is removed"""
         self.log_message("alsctl bridge disconnecting...")
         self.running = False
+        self._stop_timer()
         self._shutdown_commands()
+        self._close_io_clients()
 
         try:
             self._teardown_passive_listeners()
@@ -588,13 +640,18 @@ class AlsctlBridge(ControlSurface):
             self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             self.server.bind((HOST, DEFAULT_PORT))
             self.server.listen(5)  # Allow up to 5 pending connections
-            
+
             self.running = True
-            self.server_thread = threading.Thread(target=self._server_thread)
-            self.server_thread.daemon = True
-            self.server_thread.start()
-            
-            self.log_message("Server started on port " + str(DEFAULT_PORT))
+            if IO_MODE == "threads":
+                self.server_thread = threading.Thread(target=self._server_thread)
+                self.server_thread.daemon = True
+                self.server_thread.start()
+            else:
+                self.server.setblocking(False)
+                if TIMER_INTERVAL > 0:
+                    self._start_timer(TIMER_INTERVAL)
+
+            self.log_message("Server started on port %s (io=%s)" % (DEFAULT_PORT, IO_MODE))
         except Exception as e:
             self.log_message("Error starting server: " + str(e))
             self.show_message("alsctl bridge: error starting server - " + str(e))
@@ -731,9 +788,334 @@ class AlsctlBridge(ControlSurface):
         self._clients = set()
 
     def update_display(self):
-        """Live calls this on its main thread; socket workers only enqueue."""
+        """Live calls this on its main thread, about every 100 ms."""
         ControlSurface.update_display(self)
-        self._drain_commands()
+        now = _command_clock()
+        if self._io_last_tick is not None:
+            self._io_tick_periods.append((now - self._io_last_tick) * 1000.0)
+            del self._io_tick_periods[:-200]
+        self._io_last_tick = now
+        if IO_MODE == "threads":
+            self._drain_commands()
+        else:
+            self._poll_io("tick")
+
+    # ----- main-thread socket service (IO_MODE "main") -----------------------
+
+    def _init_io_state(self):
+        self._io_clients = {}
+        self._io_executed = 0
+        self._io_errors = 0
+        self._io_busy = False
+        self._io_last_tick = None
+        self._io_tick_periods = []
+        self._io_timer = None
+        self._io_timer_interval = 0
+        self._io_timer_exec = TIMER_EXEC if TIMER_EXEC in ("read_only", "all", "none") else "all"
+        self._io_timer_error = None
+        self._io_timer_variant = None
+        self._io_last_timer = None
+        self._io_timer_periods = []
+        self._io_counts = {"tick": 0, "timer": 0, "timer_off_thread": 0, "commands": 0,
+                           "executed_from_tick": 0, "executed_from_timer": 0}
+        self._io_latency = {}  # command type -> [ms received..answered]
+
+    def _poll_io(self, source):
+        if threading.current_thread().ident != self._command_thread:
+            self._io_counts["timer_off_thread"] += 1
+            return
+        if self._io_busy or not self.running or self.server is None:
+            return
+        self._io_busy = True
+        try:
+            self._io_counts[source] += 1
+            self._io_accept()
+            self._io_read()
+            before = self._io_executed_total()
+            if source == "tick":
+                self._drain_commands()
+            elif self._io_timer_exec != "none":
+                self._drain_commands(advance_deferred=False,
+                                     read_only_only=(self._io_timer_exec == "read_only"))
+            executed = self._io_executed_total() - before
+            self._io_counts["executed_from_" + source] += executed
+            self._io_answer()
+        except Exception as error:
+            # Runs every tick: log the first few failures only.
+            self._io_errors += 1
+            if self._io_errors <= 5:
+                self._log_command_error("Socket service failed", error)
+        finally:
+            self._io_busy = False
+
+    def _io_executed_total(self):
+        return self._io_executed
+
+    def _io_accept(self):
+        while True:
+            try:
+                sock, address = self.server.accept()
+            except (BlockingIOError, InterruptedError):
+                return
+            except OSError:
+                return
+            self._debug("Connection accepted from " + str(address))
+            try:
+                sock.setblocking(False)
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:
+                pass
+            with self._command_lock:
+                if self._command_stopped:
+                    sock.close()
+                    return
+                self._clients.add(sock)
+            self._io_clients[sock] = _IOClient(sock)
+
+    def _io_read(self):
+        socks = [c.sock for c in self._io_clients.values() if not c.closed]
+        if not socks:
+            return
+        try:
+            readable, _, _ = select.select(socks, [], [], 0)
+        except (OSError, ValueError):
+            readable = socks
+        for sock in readable:
+            client = self._io_clients.get(sock)
+            if client is None or client.closed:
+                continue
+            try:
+                data = sock.recv(65536)
+            except (BlockingIOError, InterruptedError):
+                continue
+            except OSError:
+                data = b""
+            if not data:
+                self._io_close(client, "Client disconnected")
+                continue
+            client.inbuf += data
+            if len(client.inbuf) > MAX_REQUEST_BYTES:
+                client.inbuf = b""
+                self._io_reply_now(client, {"status": "error", "message":
+                    "Request exceeded %d bytes without a complete JSON command" % MAX_REQUEST_BYTES})
+                continue
+            self._io_parse(client)
+
+    def _io_parse(self, client):
+        try:
+            text = client.inbuf.decode("utf-8")
+        except UnicodeDecodeError:
+            return  # a multi-byte character is still arriving
+        decoder = json.JSONDecoder()
+        pos = 0
+        while True:
+            while pos < len(text) and text[pos] in " \t\r\n":
+                pos += 1
+            if pos >= len(text):
+                break
+            try:
+                command, end = decoder.raw_decode(text, pos)
+            except ValueError:
+                break  # incomplete
+            pos = end
+            self._io_submit(client, command)
+        client.inbuf = text[pos:].encode("utf-8")
+
+    def _io_reply_now(self, client, response):
+        request = _CommandRequest(None, 0, client.sock)
+        request.fail_now(response)
+        client.pending.append((request, _command_clock(), None))
+
+    def _io_submit(self, client, command):
+        self._io_counts["commands"] += 1
+        self._debug("Received command: " + str(command.get("type", "unknown") if isinstance(command, dict) else "invalid"))
+        if not isinstance(command, dict):
+            self._io_reply_now(client, {"status": "error", "message": "Command must be an object"})
+            return
+        timeout = LONG_COMMAND_TIMEOUT if command.get("type") == "create_audio_clip" else COMMAND_TIMEOUT
+        request = _CommandRequest(command, _command_clock() + timeout, client.sock)
+        with self._command_lock:
+            if self._command_stopped:
+                self._io_reply_now(client, {"status": "error", "message": "Remote Script disconnected"})
+                return
+            if len(self._command_requests) >= MAX_PENDING_COMMANDS:
+                self._io_reply_now(client, {"status": "error", "message": "Main-thread command queue is full; command not executed"})
+                return
+            try:
+                self._command_queue.put_nowait(request)
+            except queue.Full:
+                self._io_reply_now(client, {"status": "error", "message": "Main-thread command queue is full; command not executed"})
+                return
+            self._command_requests.add(request)
+        client.pending.append((request, _command_clock(), command.get("type")))
+
+    def _io_answer(self):
+        now = _command_clock()
+        for client in list(self._io_clients.values()):
+            while client.pending and not client.closed:
+                request, received, kind = client.pending[0]
+                if not request.completed.is_set():
+                    if request.command is not None and now >= request.deadline:
+                        request.cancel("Timeout waiting for operation to complete")
+                    else:
+                        break
+                client.pending.pop(0)
+                with self._command_lock:
+                    self._command_requests.discard(request)
+                client.outbuf += json.dumps(request.response).encode("utf-8")
+                if kind:
+                    samples = self._io_latency.setdefault(kind, [])
+                    samples.append((_command_clock() - received) * 1000.0)
+                    del samples[:-100]
+            self._io_flush(client)
+
+    def _io_flush(self, client):
+        while client.outbuf and not client.closed:
+            try:
+                sent = client.sock.send(client.outbuf)
+            except (BlockingIOError, InterruptedError):
+                return
+            except OSError:
+                self._io_close(client, "Client disconnected")
+                return
+            if sent <= 0:
+                return
+            del client.outbuf[:sent]
+
+    def _io_close(self, client, reason):
+        if client.closed:
+            return
+        client.closed = True
+        self._debug(reason)
+        for request, _, _ in client.pending:
+            request.cancel(reason)
+            with self._command_lock:
+                self._command_requests.discard(request)
+        client.pending = []
+        with self._command_lock:
+            self._clients.discard(client.sock)
+        try:
+            client.sock.close()
+        except OSError:
+            pass
+        self._io_clients.pop(client.sock, None)
+
+    def _close_io_clients(self):
+        for client in list(getattr(self, "_io_clients", {}).values()):
+            self._io_close(client, "Remote Script disconnected")
+
+    # ----- optional Live.Base.Timer -----------------------------------------
+
+    def _on_timer(self, *args):
+        now = _command_clock()
+        if self._io_last_timer is not None:
+            self._io_timer_periods.append((now - self._io_last_timer) * 1000.0)
+            del self._io_timer_periods[:-200]
+        self._io_last_timer = now
+        self._poll_io("timer")
+
+    def _start_timer(self, interval):
+        self._stop_timer()
+        self._io_timer_error = None
+        self._io_timer_periods = []
+        self._io_last_timer = None
+        try:
+            import Live
+            factory = Live.Base.Timer
+        except Exception as error:
+            self._io_timer_error = "Live.Base.Timer unavailable: %s" % error
+            return False
+        variants = (
+            ("callback,interval,repeat", lambda: factory(callback=self._on_timer, interval=interval, repeat=True)),
+            ("callback,interval", lambda: factory(callback=self._on_timer, interval=interval)),
+            ("positional", lambda: factory(self._on_timer, interval, True)),
+        )
+        errors = []
+        for name, make in variants:
+            try:
+                timer = make()
+            except Exception as error:
+                errors.append("%s: %s" % (name, error))
+                continue
+            try:
+                timer.start()
+            except Exception as error:
+                errors.append("%s start: %s" % (name, error))
+                continue
+            self._io_timer = timer
+            self._io_timer_interval = interval
+            self._io_timer_variant = name
+            return True
+        self._io_timer_error = "; ".join(errors)
+        return False
+
+    def _stop_timer(self):
+        timer = getattr(self, "_io_timer", None)
+        self._io_timer = None
+        self._io_timer_interval = 0
+        if timer is not None:
+            try:
+                timer.stop()
+            except Exception:
+                pass
+
+    def _cmd_get_bridge_stats(self, params):
+        probe = {}
+        try:
+            import Live
+            timer_cls = getattr(Live.Base, "Timer", None)
+            probe["timer_available"] = timer_cls is not None
+            if timer_cls is not None:
+                probe["timer_doc"] = (getattr(timer_cls, "__doc__", "") or "")[:2000]
+                probe["timer_init_doc"] = (getattr(timer_cls.__init__, "__doc__", "") or "")[:2000]
+                probe["timer_members"] = [n for n in dir(timer_cls) if not n.startswith("__")]
+        except Exception as error:
+            probe["timer_available"] = False
+            probe["error"] = str(error)
+        import sys
+        probe["python"] = sys.version.split()[0]
+        return {
+            "io_mode": IO_MODE,
+            "counts": dict(self._io_counts),
+            "tick_period_ms": _percentiles(self._io_tick_periods),
+            "timer": {
+                "running": self._io_timer is not None,
+                "interval": self._io_timer_interval,
+                "exec": self._io_timer_exec,
+                "variant": self._io_timer_variant,
+                "error": self._io_timer_error,
+                "period_ms": _percentiles(self._io_timer_periods),
+            },
+            "latency_ms": dict((k, _percentiles(v)) for k, v in sorted(self._io_latency.items())),
+            "clients": len(self._io_clients),
+            "io_errors": self._io_errors,
+            "probe": probe,
+        }
+
+    def _cmd_bridge_config(self, params):
+        """Bridge-only settings; never touches the set."""
+        if "timer_exec" in params:
+            value = params["timer_exec"]
+            if value not in ("read_only", "all", "none"):
+                raise ValueError("timer_exec must be read_only, all or none")
+            self._io_timer_exec = value
+        if params.get("reset_stats"):
+            self._io_tick_periods = []
+            self._io_timer_periods = []
+            self._io_latency = {}
+            for key in self._io_counts:
+                self._io_counts[key] = 0
+        if "timer_interval" in params:
+            interval = params["timer_interval"]
+            if not isinstance(interval, int) or isinstance(interval, bool) or interval < 0 or interval > 1000:
+                raise ValueError("timer_interval must be an integer 0..1000")
+            if IO_MODE != "main":
+                raise ValueError("timer needs io mode main")
+            if interval == 0:
+                self._stop_timer()
+            else:
+                self._start_timer(interval)
+        return self._cmd_get_bridge_stats({})
 
     def _advance_operation(self, request, operation):
         if request.completed.is_set() or self._command_stopped or self._client_disconnected(request.client) or _command_clock() >= request.deadline:
@@ -759,21 +1141,31 @@ class AlsctlBridge(ControlSurface):
             request.complete(response)
         return True
 
-    def _drain_commands(self):
+    def _drain_commands(self, advance_deferred=True, read_only_only=False):
         if threading.current_thread().ident != self._command_thread:
             raise RuntimeError("Command queue must be drained on Live's main thread")
-        # Read-only background jobs yield to normal requests and rotate fairly.
-        for _ in range(min(4, len(self._background_deferred))):
-            pair = self._background_deferred.pop(0)
-            if not self._advance_operation(*pair): self._background_deferred.append(pair)
+        # Deferred operations count Live ticks (max_ticks), so only
+        # update_display advances them; timer polls only start new commands.
+        if advance_deferred:
+            # Read-only background jobs yield to normal requests and rotate fairly.
+            for _ in range(min(4, len(self._background_deferred))):
+                pair = self._background_deferred.pop(0)
+                if not self._advance_operation(*pair): self._background_deferred.append(pair)
         if self._active_deferred is not None:
-            if self._advance_operation(*self._active_deferred): self._active_deferred = None
+            if advance_deferred and self._advance_operation(*self._active_deferred): self._active_deferred = None
             return
         for _ in range(MAX_COMMANDS_PER_TICK):
+            if read_only_only:
+                head = self._command_queue.queue[0] if self._command_queue.queue else None
+                if head is None:
+                    break
+                if self._is_mutating_command(head.command.get("type")):
+                    break
             try:
                 request = self._command_queue.get_nowait()
             except queue.Empty:
                 break
+            self._io_executed += 1
             if self._client_disconnected(request.client):
                 request.cancel("Client disconnected")
             elif request.begin():
@@ -896,7 +1288,7 @@ class AlsctlBridge(ControlSurface):
         if isinstance(command_type, str) and command_type in INTEGRATION_COMMANDS:
             return INTEGRATION_COMMANDS[command_type][1]
         return command_type in SCRIPT_CAPABILITIES and not (
-            command_type.startswith("get_") or command_type in ("inspect_rack", "drain_passive_events"))
+            command_type.startswith("get_") or command_type in ("inspect_rack", "drain_passive_events") + BRIDGE_COMMANDS)
 
     def _execute_command(self, command):
         command_type = command.get("type") if isinstance(command, dict) else None
@@ -954,6 +1346,10 @@ class AlsctlBridge(ControlSurface):
                 response["result"] = self._get_target_identity(params)
             elif command_type == "get_script_info":
                 response["result"] = self._get_script_info()
+            elif command_type == "get_bridge_stats":
+                response["result"] = self._cmd_get_bridge_stats(params)
+            elif command_type == "bridge_config":
+                response["result"] = self._cmd_bridge_config(params)
             elif command_type == "get_session_info":
                 response["result"] = self._get_session_info()
             elif command_type == "get_track_info":
@@ -1117,6 +1513,7 @@ class AlsctlBridge(ControlSurface):
             "name": "AlsctlBridge",
             "script_version": SCRIPT_VERSION,
             "based_on": BASED_ON,
+            "io_mode": IO_MODE,
             "protocol_version": PROTOCOL_VERSION,
             "port": DEFAULT_PORT,
             "capabilities": list(SCRIPT_CAPABILITIES),
