@@ -61,6 +61,7 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	root.PersistentFlags().BoolVar(&g.json, "json", false, "print machine-readable JSON")
 	root.AddCommand(inspectCmd(g), validateCmd(g),
 		tempoCmd(g), timesigCmd(g), locatorCmd(g), sceneCmd(g), trackCmd(g), mixerCmd(g), routingCmd(g),
+		deviceCmd(g), templatesCmd(g),
 		schemaCmd(g), mcpCmd(g), liveCmd(g), bridgeCmd(g), debugCmd(g))
 	return root
 }

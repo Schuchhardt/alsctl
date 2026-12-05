@@ -4,11 +4,12 @@ pid=[1000]
 def P():
     pid[0]+=1; return pid[0]
 class E:
-    def __init__(s,tag,attrs=None,*kids): s.tag=tag; s.attrs=attrs or {}; s.kids=list(kids)
+    def __init__(s,tag,attrs=None,*kids): s.tag=tag; s.attrs=attrs or {}; s.kids=list(kids); s.text=None
 def V(tag,v): return E(tag,{'Value':str(v)})
 def esc(v): return v.replace('&','&amp;').replace('"','&quot;').replace('<','&lt;').replace('>','&gt;')
 def ser(e,d,out):
     a=''.join(' %s="%s"'%(k,esc(v)) for k,v in e.attrs.items())
+    if e.text is not None: out.append('\t'*d+'<%s%s>%s</%s>'%(e.tag,a,e.text,e.tag)); return
     if not e.kids: out.append('\t'*d+'<%s%s />'%(e.tag,a)); return
     out.append('\t'*d+'<%s%s>'%(e.tag,a))
     for k in e.kids: ser(k,d+1,out)
@@ -33,34 +34,62 @@ def midiclip(cid):
         E('NoteIdGenerator',None,V('NextId',2))))
 def envs(*pairs):
     return E('AutomationEnvelopes',None,E('Envelopes',None,*[E('AutomationEnvelope',{'Id':str(i)},E('EnvelopeTarget',None,V('PointeeId',t)),E('Automation',None,E('Events',None,*ev))) for i,(t,ev) in enumerate(pairs)]))
-def track(kind,tid,nm,group,out,inp=None,slots=None,user=None,envelopes=None):
+def device(tag,user='',*kids):
+    return E(tag,{'Id':'0'},V('LomId',0),V('LomIdView',0),V('IsExpanded','true'),param('On','true'),V('ModulationSourceCount',0),
+      E('ParametersListWrapper',{'LomId':'0'}),E('Pointee',{'Id':str(P())}),V('LastSelectedTimeableIndex',3),V('LastSelectedClipEnvelopeIndex',2),
+      E('LastPresetRef',None,E('Value')),E('LockedScripts'),V('IsFolded','false'),V('ShouldShowPresetName','false'),V('UserName',user),V('Annotation',''),
+      E('SourceContext',None,E('Value')),*kids)
+def eq8():
+    return device('Eq8','',E('Bands.0',None,E('ParameterA',None,param('IsOn','true'),param('Mode','3'),param('Freq','300',('30','22000')),param('Gain','0',('-15','15')))))
+def comp(src):
+    return device('Compressor2','',param('Threshold','1',('0.0003162277571','1.99526238')),
+      E('SideChain',None,param('OnOff','false'),E('RoutedInput',None,E('Routable',None,V('Target',src[0]),V('UpperDisplayString',src[1]),V('LowerDisplayString',src[2])))))
+def hexbuf(depth,data):
+    h=data.hex().upper(); ind='\n'+'\t'*(depth+1)
+    b=E('Buffer'); b.text=ind+ind.join(h[i:i+80] for i in range(0,len(h),80))+'\n'+'\t'*depth; return b
+def plugin():
+    pf=lambda i,nm,pidv: E('PluginFloatParameter',{'Id':str(i)},V('ParameterName',nm),V('ParameterId',pidv),V('VisualIndex',i),param('ParameterValue','0.25',('0','1')))
+    # depth of Buffer: Ableton/LiveSet/Tracks/MidiTrack/DeviceChain/DeviceChain/Devices/PluginDevice/PluginDesc/VstPluginInfo/Preset/VstPreset/Buffer = 12
+    vp=E('VstPreset',{'Id':'0'},V('Type',1178747752),V('ProgramCount',1),V('ParameterCount',2),hexbuf(12,bytes(range(256))*2),V('Name',''),V('UniqueId',1179014196),V('ByteOrder',2))
+    info=E('VstPluginInfo',{'Id':'0'},V('Path','/Library/Audio/Plug-Ins/VST/Synth.vst'),V('PlugName','Synth'),V('UniqueId',1179014196),V('Category',2),E('Preset',None,vp))
+    return device('PluginDevice','',E('PluginDesc',None,info),E('ParameterList',None,pf(0,'Cutoff',5),pf(1,'',-1)))
+def limiter():
+    return device('Limiter','',param('Ceiling','1',('0.0003162277571','1')),param('Lookahead','1'))
+def pitcher():
+    return device('MidiPitcher','',param('Pitch','0',('-128','128')))
+def track(kind,tid,nm,group,out,inp=None,slots=None,user=None,envelopes=None,devices=()):
     m=mixer()
     dc=[routing('AudioInputRouting',*(inp or ('AudioIn/External/S0','Ext. In','1/2'))),
         routing('MidiInputRouting','MidiIn/External.All/-1','Ext: All Ins',''),
         routing('AudioOutputRouting',*out),
         routing('MidiOutputRouting','MidiOut/None','None',''),m]
-    kids=[V('LomId',0),name(nm,user),V('Color',3),envs(*(envelopes(m) if envelopes else [])),V('TrackGroupId',group)]
+    kids=[V('LomId',0),name(nm,user),V('Color',3),envs(),V('TrackGroupId',group)]
     if kind=='GroupTrack':
         kids.append(E('Slots',None,*[E('GroupTrackSlot',{'Id':str(i)},V('LomId',0)) for i in range(2)]))
     elif slots is not None:
         dc.append(E('MainSequencer',None,E('ClipSlotList',None,*slots)))
-    dc.append(E('DeviceChain',None,E('Devices')))
+    devs=list(devices)
+    for i,d in enumerate(devs): d.attrs['Id']=str(i)
+    dc.append(E('DeviceChain',None,E('Devices',None,*devs)))
+    if envelopes: kids[3]=envs(*envelopes(m,devs))
     kids.append(E('DeviceChain',None,*dc))
     return E(kind,{'Id':str(tid)},*kids)
-def vol_env(m):
+def vol_env(m,devs):
     vid=[k for k in m.kids if k.tag=='Volume'][0].kids[-1].attrs['Id']
-    return [(vid,[E('FloatEvent',{'Id':'0','Time':'-63072000','Value':'1'}),E('FloatEvent',{'Id':'1','Time':'16','Value':'0.5'})])]
+    lim=[k for k in devs[-1].kids if k.tag=='Ceiling'][0].kids[-1].attrs['Id']
+    return [(vid,[E('FloatEvent',{'Id':'0','Time':'-63072000','Value':'1'}),E('FloatEvent',{'Id':'1','Time':'16','Value':'0.5'})]),
+            (lim,[E('FloatEvent',{'Id':'0','Time':'-63072000','Value':'1'}),E('FloatEvent',{'Id':'1','Time':'8','Value':'0.8'})])]
 tracks=E('Tracks',None,
-  track('AudioTrack',3,'Vox',-1,('AudioOut/Main','Master',''),('AudioIn/External/M0','Ext. In','1'),[slot(0),slot(1)]),
+  track('AudioTrack',3,'Vox',-1,('AudioOut/Main','Master',''),('AudioIn/External/M0','Ext. In','1'),[slot(0),slot(1)],devices=[eq8(),comp(('AudioIn/Track.11/PostFxOut','Kick','Post FX'))]),
   track('GroupTrack',10,'Drums',-1,('AudioOut/Main','Master','')),
-  track('MidiTrack',11,'Kick',10,('AudioOut/GroupTrack','Group',''),slots=[slot(0),slot(1,midiclip(0))],envelopes=vol_env),
+  track('MidiTrack',11,'Kick',10,('AudioOut/GroupTrack','Group',''),slots=[slot(0),slot(1,midiclip(0))],envelopes=vol_env,devices=[pitcher(),plugin(),limiter()]),
   track('MidiTrack',14,'Hat',10,('AudioOut/GroupTrack','Group',''),slots=[slot(0),slot(1)]),
   track('ReturnTrack',12,'A-Reverb',-1,('AudioOut/Main','Master',''),user=''))
 tempo=param('Tempo','120',('60','200')); ts=param('TimeSignature','201')
 mm=mixer(sends=0,extra=(tempo,ts))
 main=E('MainTrack',None,V('LomId',0),name('Main'),V('Color',0),
   envs((tempo.kids[-1].attrs['Id'],[E('FloatEvent',{'Id':'0','Time':'-63072000','Value':'120'})]),(ts.kids[-1].attrs['Id'],[E('EnumEvent',{'Id':'0','Time':'-63072000','Value':'201'})])),
-  V('TrackGroupId',-1),E('DeviceChain',None,routing('AudioOutputRouting','AudioOut/External/S0','Ext. Out','1/2'),mm))
+  V('TrackGroupId',-1),E('DeviceChain',None,routing('AudioOutputRouting','AudioOut/External/S0','Ext. Out','1/2'),mm,E('DeviceChain',None,E('Devices',None,eq8()))))
 def scene(i,n): return E('Scene',{'Id':str(i)},E('FollowAction',None,V('FollowActionEnabled','false')),V('Name',n),V('Annotation',''),V('Color',-1),V('Tempo',120),V('IsTempoEnabled','false'),V('TimeSignatureId',201),V('IsTimeSignatureEnabled','false'),V('LomId',0))
 def loc(i,t,n): return E('Locator',{'Id':str(i)},V('LomId',0),V('Time',t),V('Name',n),V('Annotation',''),V('IsSongStart','false'))
 ls=E('LiveSet',None,V('NextPointeeId',0),tracks,main,E('Scenes',None,scene(0,'Intro'),scene(1,'Drop')),E('Locators',None,E('Locators',None,loc(0,0,'Intro'),loc(1,32,'Drop'))))

@@ -93,6 +93,44 @@ removing group and return tracks, solo (where Live stores it is unconfirmed),
 routings other than main, group, sends-only, external inputs and another
 track's output.
 
+### Templates, devices, parameters, VST2 presets
+
+alsctl never writes device XML. Tracks and devices come from templates: subtrees
+taken from your own sets (or `.adv` presets) exactly as Live saved them, with
+their provenance. They stay on your machine (`~/.config/alsctl/templates`, or
+`$ALSCTL_TEMPLATES`) and are never shared.
+
+```sh
+alsctl templates import Song.als --track Bass --track "Lead"   # or --all
+alsctl templates import "~/Music/Ableton/User Library/Presets/Audio Effects/EQ Eight/Bright.adv"
+alsctl templates list
+alsctl track add Other.als Bass --name "Bass 2" --in-place     # fitted to the set
+alsctl device list Other.als Bass
+alsctl device add Other.als Vox "Bass - Compressor2" --in-place
+alsctl device params Other.als Vox Compressor2                 # names, values, ranges
+alsctl device set Other.als Vox Compressor2 Threshold=0.5 On=false --in-place
+alsctl device rm Other.als Bass Limiter --delete-automation --in-place
+alsctl device preset Other.als Bass "Serum - Bass" "PD Strings.fxp" --in-place
+```
+
+- A track from a template is ungrouped, routed to the main bus, gets one send per
+  return track and one clip slot per scene of the target set; inputs and
+  side-chains that named tracks of the source set are cleared (with a warning).
+- A device goes where its category belongs: MIDI effects, then the instrument
+  (one per track), then audio effects. Pointee ids are fresh; UI selection
+  indexes are reset. Plug-in devices need `--unverified`: Live crashed restoring a
+  plug-in device assembled offline.
+- Parameters are named by their element path inside the device
+  (`Bands.0/ParameterA/Gain`), the same in every set; plug-in parameters by the
+  name they were configured with in Live. Values are checked against each
+  parameter's range. Choices without a range (modes) need `--schema` with a schema
+  inferred from your sets, which knows the values Live used, or `--unverified`.
+- `device preset` puts a VST2 `.fxp` program into the device's stored state. The
+  `.fxp` must be for the same plug-in. Parameters configured in Live keep their
+  values from the set, and Live applies them over the preset.
+- Not yet: devices inside racks, `.adg` rack presets, moving devices, VST3 and AU
+  state.
+
 ### Schemas inferred from your own sets
 
 Ableton publishes no schema for `.als`. `alsctl schema` infers one per Live
@@ -206,7 +244,9 @@ pkg/als/             public API: LiveSet, Track, ...
 pkg/validate/        structural checks
 pkg/schema/          schema inference, check, diff
 pkg/model/           typed wrappers generated from the skeleton fixture (go generate ./pkg/model)
-pkg/ops/             offline edits: tracks, mixer, routing, scenes, tempo, locators
+pkg/ops/             offline edits: tracks, mixer, routing, scenes, tempo, locators,
+                     devices, parameters, VST2 presets
+pkg/templates/       local template store (never shipped)
 internal/gen/        skeleton fixture and wrapper generators
 internal/live/       client for the Remote Script socket
 internal/mcpserver/  MCP server (offline and live tools)

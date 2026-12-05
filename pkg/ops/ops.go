@@ -1,5 +1,5 @@
 // Package ops edits Live sets offline: tracks, mixer, routing, scenes, tempo,
-// time signature and locators.
+// time signature, locators, devices, device parameters and VST2 presets.
 //
 // Every operation changes the in-memory document only. Check runs one under
 // the structural validator: it refuses changes that introduce a high or

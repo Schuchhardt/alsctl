@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Ableton MajorVersion="5" MinorVersion="12.0_12049" SchemaChangeCount="7" Creator="Synthetic fixture" Revision="0">
 	<LiveSet>
-		<NextPointeeId Value="1032" />
+		<NextPointeeId Value="1059" />
 		<Tracks>
 			<AudioTrack Id="3">
 				<LomId Value="0" />
@@ -29,234 +29,6 @@
 					<AudioOutputRouting>
 						<Target Value="AudioOut/Main" />
 						<UpperDisplayString Value="Master" />
-						<LowerDisplayString Value="" />
-					</AudioOutputRouting>
-					<MidiOutputRouting>
-						<Target Value="MidiOut/None" />
-						<UpperDisplayString Value="None" />
-						<LowerDisplayString Value="" />
-					</MidiOutputRouting>
-					<Mixer>
-						<LomId Value="0" />
-						<On>
-							<LomId Value="0" />
-							<Manual Value="true" />
-							<AutomationTarget Id="1001">
-								<LockEnvelope Value="0" />
-							</AutomationTarget>
-						</On>
-						<Sends>
-							<TrackSendHolder Id="0">
-								<Send>
-									<LomId Value="0" />
-									<Manual Value="0.0003162277571" />
-									<MidiControllerRange>
-										<Min Value="0.0003162277571" />
-										<Max Value="1" />
-									</MidiControllerRange>
-									<AutomationTarget Id="1002">
-										<LockEnvelope Value="0" />
-									</AutomationTarget>
-								</Send>
-								<EnabledByUser Value="true" />
-							</TrackSendHolder>
-						</Sends>
-						<Speaker>
-							<LomId Value="0" />
-							<Manual Value="true" />
-							<AutomationTarget Id="1003">
-								<LockEnvelope Value="0" />
-							</AutomationTarget>
-						</Speaker>
-						<SoloSink Value="false" />
-						<Pan>
-							<LomId Value="0" />
-							<Manual Value="0" />
-							<MidiControllerRange>
-								<Min Value="-1" />
-								<Max Value="1" />
-							</MidiControllerRange>
-							<AutomationTarget Id="1004">
-								<LockEnvelope Value="0" />
-							</AutomationTarget>
-						</Pan>
-						<Volume>
-							<LomId Value="0" />
-							<Manual Value="1" />
-							<MidiControllerRange>
-								<Min Value="0.0003162277571" />
-								<Max Value="1.99526238" />
-							</MidiControllerRange>
-							<AutomationTarget Id="1005">
-								<LockEnvelope Value="0" />
-							</AutomationTarget>
-						</Volume>
-					</Mixer>
-					<MainSequencer>
-						<ClipSlotList>
-							<ClipSlot Id="0">
-								<LomId Value="0" />
-								<ClipSlot>
-									<Value />
-								</ClipSlot>
-								<HasStop Value="true" />
-								<NeedRefreeze Value="true" />
-							</ClipSlot>
-							<ClipSlot Id="1">
-								<LomId Value="0" />
-								<ClipSlot>
-									<Value />
-								</ClipSlot>
-								<HasStop Value="true" />
-								<NeedRefreeze Value="true" />
-							</ClipSlot>
-						</ClipSlotList>
-					</MainSequencer>
-					<DeviceChain>
-						<Devices />
-					</DeviceChain>
-				</DeviceChain>
-			</AudioTrack>
-			<GroupTrack Id="10">
-				<LomId Value="0" />
-				<Name>
-					<EffectiveName Value="Drums" />
-					<UserName Value="Drums" />
-					<Annotation Value="" />
-				</Name>
-				<Color Value="3" />
-				<AutomationEnvelopes>
-					<Envelopes />
-				</AutomationEnvelopes>
-				<TrackGroupId Value="-1" />
-				<Slots>
-					<GroupTrackSlot Id="0">
-						<LomId Value="0" />
-					</GroupTrackSlot>
-					<GroupTrackSlot Id="1">
-						<LomId Value="0" />
-					</GroupTrackSlot>
-				</Slots>
-				<DeviceChain>
-					<AudioInputRouting>
-						<Target Value="AudioIn/External/S0" />
-						<UpperDisplayString Value="Ext. In" />
-						<LowerDisplayString Value="1/2" />
-					</AudioInputRouting>
-					<MidiInputRouting>
-						<Target Value="MidiIn/External.All/-1" />
-						<UpperDisplayString Value="Ext: All Ins" />
-						<LowerDisplayString Value="" />
-					</MidiInputRouting>
-					<AudioOutputRouting>
-						<Target Value="AudioOut/Main" />
-						<UpperDisplayString Value="Master" />
-						<LowerDisplayString Value="" />
-					</AudioOutputRouting>
-					<MidiOutputRouting>
-						<Target Value="MidiOut/None" />
-						<UpperDisplayString Value="None" />
-						<LowerDisplayString Value="" />
-					</MidiOutputRouting>
-					<Mixer>
-						<LomId Value="0" />
-						<On>
-							<LomId Value="0" />
-							<Manual Value="true" />
-							<AutomationTarget Id="1006">
-								<LockEnvelope Value="0" />
-							</AutomationTarget>
-						</On>
-						<Sends>
-							<TrackSendHolder Id="0">
-								<Send>
-									<LomId Value="0" />
-									<Manual Value="0.0003162277571" />
-									<MidiControllerRange>
-										<Min Value="0.0003162277571" />
-										<Max Value="1" />
-									</MidiControllerRange>
-									<AutomationTarget Id="1007">
-										<LockEnvelope Value="0" />
-									</AutomationTarget>
-								</Send>
-								<EnabledByUser Value="true" />
-							</TrackSendHolder>
-						</Sends>
-						<Speaker>
-							<LomId Value="0" />
-							<Manual Value="true" />
-							<AutomationTarget Id="1008">
-								<LockEnvelope Value="0" />
-							</AutomationTarget>
-						</Speaker>
-						<SoloSink Value="false" />
-						<Pan>
-							<LomId Value="0" />
-							<Manual Value="0" />
-							<MidiControllerRange>
-								<Min Value="-1" />
-								<Max Value="1" />
-							</MidiControllerRange>
-							<AutomationTarget Id="1009">
-								<LockEnvelope Value="0" />
-							</AutomationTarget>
-						</Pan>
-						<Volume>
-							<LomId Value="0" />
-							<Manual Value="1" />
-							<MidiControllerRange>
-								<Min Value="0.0003162277571" />
-								<Max Value="1.99526238" />
-							</MidiControllerRange>
-							<AutomationTarget Id="1010">
-								<LockEnvelope Value="0" />
-							</AutomationTarget>
-						</Volume>
-					</Mixer>
-					<DeviceChain>
-						<Devices />
-					</DeviceChain>
-				</DeviceChain>
-			</GroupTrack>
-			<MidiTrack Id="11">
-				<LomId Value="0" />
-				<Name>
-					<EffectiveName Value="Kick" />
-					<UserName Value="Kick" />
-					<Annotation Value="" />
-				</Name>
-				<Color Value="3" />
-				<AutomationEnvelopes>
-					<Envelopes>
-						<AutomationEnvelope Id="0">
-							<EnvelopeTarget>
-								<PointeeId Value="1015" />
-							</EnvelopeTarget>
-							<Automation>
-								<Events>
-									<FloatEvent Id="0" Time="-63072000" Value="1" />
-									<FloatEvent Id="1" Time="16" Value="0.5" />
-								</Events>
-							</Automation>
-						</AutomationEnvelope>
-					</Envelopes>
-				</AutomationEnvelopes>
-				<TrackGroupId Value="10" />
-				<DeviceChain>
-					<AudioInputRouting>
-						<Target Value="AudioIn/External/S0" />
-						<UpperDisplayString Value="Ext. In" />
-						<LowerDisplayString Value="1/2" />
-					</AudioInputRouting>
-					<MidiInputRouting>
-						<Target Value="MidiIn/External.All/-1" />
-						<UpperDisplayString Value="Ext: All Ins" />
-						<LowerDisplayString Value="" />
-					</MidiInputRouting>
-					<AudioOutputRouting>
-						<Target Value="AudioOut/GroupTrack" />
-						<UpperDisplayString Value="Group" />
 						<LowerDisplayString Value="" />
 					</AudioOutputRouting>
 					<MidiOutputRouting>
@@ -333,27 +105,7 @@
 							<ClipSlot Id="1">
 								<LomId Value="0" />
 								<ClipSlot>
-									<Value>
-										<MidiClip Id="0" Time="0">
-											<LomId Value="0" />
-											<CurrentStart Value="0" />
-											<CurrentEnd Value="4" />
-											<Name Value="Riff" />
-											<Notes>
-												<KeyTracks>
-													<KeyTrack Id="0">
-														<Notes>
-															<MidiNoteEvent Time="0" Duration="1" Velocity="100" VelocityDeviation="0" OffVelocity="64" Probability="1" IsEnabled="true" NoteId="1" />
-														</Notes>
-														<MidiKey Value="60" />
-													</KeyTrack>
-												</KeyTracks>
-												<NoteIdGenerator>
-													<NextId Value="2" />
-												</NoteIdGenerator>
-											</Notes>
-										</MidiClip>
-									</Value>
+									<Value />
 								</ClipSlot>
 								<HasStop Value="true" />
 								<NeedRefreeze Value="true" />
@@ -361,22 +113,154 @@
 						</ClipSlotList>
 					</MainSequencer>
 					<DeviceChain>
-						<Devices />
+						<Devices>
+							<Eq8 Id="0">
+								<LomId Value="0" />
+								<LomIdView Value="0" />
+								<IsExpanded Value="true" />
+								<On>
+									<LomId Value="0" />
+									<Manual Value="true" />
+									<AutomationTarget Id="1005">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</On>
+								<ModulationSourceCount Value="0" />
+								<ParametersListWrapper LomId="0" />
+								<Pointee Id="1006" />
+								<LastSelectedTimeableIndex Value="3" />
+								<LastSelectedClipEnvelopeIndex Value="2" />
+								<LastPresetRef>
+									<Value />
+								</LastPresetRef>
+								<LockedScripts />
+								<IsFolded Value="false" />
+								<ShouldShowPresetName Value="false" />
+								<UserName Value="" />
+								<Annotation Value="" />
+								<SourceContext>
+									<Value />
+								</SourceContext>
+								<Bands.0>
+									<ParameterA>
+										<IsOn>
+											<LomId Value="0" />
+											<Manual Value="true" />
+											<AutomationTarget Id="1001">
+												<LockEnvelope Value="0" />
+											</AutomationTarget>
+										</IsOn>
+										<Mode>
+											<LomId Value="0" />
+											<Manual Value="3" />
+											<AutomationTarget Id="1002">
+												<LockEnvelope Value="0" />
+											</AutomationTarget>
+										</Mode>
+										<Freq>
+											<LomId Value="0" />
+											<Manual Value="300" />
+											<MidiControllerRange>
+												<Min Value="30" />
+												<Max Value="22000" />
+											</MidiControllerRange>
+											<AutomationTarget Id="1003">
+												<LockEnvelope Value="0" />
+											</AutomationTarget>
+										</Freq>
+										<Gain>
+											<LomId Value="0" />
+											<Manual Value="0" />
+											<MidiControllerRange>
+												<Min Value="-15" />
+												<Max Value="15" />
+											</MidiControllerRange>
+											<AutomationTarget Id="1004">
+												<LockEnvelope Value="0" />
+											</AutomationTarget>
+										</Gain>
+									</ParameterA>
+								</Bands.0>
+							</Eq8>
+							<Compressor2 Id="1">
+								<LomId Value="0" />
+								<LomIdView Value="0" />
+								<IsExpanded Value="true" />
+								<On>
+									<LomId Value="0" />
+									<Manual Value="true" />
+									<AutomationTarget Id="1009">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</On>
+								<ModulationSourceCount Value="0" />
+								<ParametersListWrapper LomId="0" />
+								<Pointee Id="1010" />
+								<LastSelectedTimeableIndex Value="3" />
+								<LastSelectedClipEnvelopeIndex Value="2" />
+								<LastPresetRef>
+									<Value />
+								</LastPresetRef>
+								<LockedScripts />
+								<IsFolded Value="false" />
+								<ShouldShowPresetName Value="false" />
+								<UserName Value="" />
+								<Annotation Value="" />
+								<SourceContext>
+									<Value />
+								</SourceContext>
+								<Threshold>
+									<LomId Value="0" />
+									<Manual Value="1" />
+									<MidiControllerRange>
+										<Min Value="0.0003162277571" />
+										<Max Value="1.99526238" />
+									</MidiControllerRange>
+									<AutomationTarget Id="1007">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</Threshold>
+								<SideChain>
+									<OnOff>
+										<LomId Value="0" />
+										<Manual Value="false" />
+										<AutomationTarget Id="1008">
+											<LockEnvelope Value="0" />
+										</AutomationTarget>
+									</OnOff>
+									<RoutedInput>
+										<Routable>
+											<Target Value="AudioIn/Track.11/PostFxOut" />
+											<UpperDisplayString Value="Kick" />
+											<LowerDisplayString Value="Post FX" />
+										</Routable>
+									</RoutedInput>
+								</SideChain>
+							</Compressor2>
+						</Devices>
 					</DeviceChain>
 				</DeviceChain>
-			</MidiTrack>
-			<MidiTrack Id="14">
+			</AudioTrack>
+			<GroupTrack Id="10">
 				<LomId Value="0" />
 				<Name>
-					<EffectiveName Value="Hat" />
-					<UserName Value="Hat" />
+					<EffectiveName Value="Drums" />
+					<UserName Value="Drums" />
 					<Annotation Value="" />
 				</Name>
 				<Color Value="3" />
 				<AutomationEnvelopes>
 					<Envelopes />
 				</AutomationEnvelopes>
-				<TrackGroupId Value="10" />
+				<TrackGroupId Value="-1" />
+				<Slots>
+					<GroupTrackSlot Id="0">
+						<LomId Value="0" />
+					</GroupTrackSlot>
+					<GroupTrackSlot Id="1">
+						<LomId Value="0" />
+					</GroupTrackSlot>
+				</Slots>
 				<DeviceChain>
 					<AudioInputRouting>
 						<Target Value="AudioIn/External/S0" />
@@ -389,8 +273,8 @@
 						<LowerDisplayString Value="" />
 					</MidiInputRouting>
 					<AudioOutputRouting>
-						<Target Value="AudioOut/GroupTrack" />
-						<UpperDisplayString Value="Group" />
+						<Target Value="AudioOut/Main" />
+						<UpperDisplayString Value="Master" />
 						<LowerDisplayString Value="" />
 					</AudioOutputRouting>
 					<MidiOutputRouting>
@@ -450,6 +334,438 @@
 								<Max Value="1.99526238" />
 							</MidiControllerRange>
 							<AutomationTarget Id="1020">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</Volume>
+					</Mixer>
+					<DeviceChain>
+						<Devices />
+					</DeviceChain>
+				</DeviceChain>
+			</GroupTrack>
+			<MidiTrack Id="11">
+				<LomId Value="0" />
+				<Name>
+					<EffectiveName Value="Kick" />
+					<UserName Value="Kick" />
+					<Annotation Value="" />
+				</Name>
+				<Color Value="3" />
+				<AutomationEnvelopes>
+					<Envelopes>
+						<AutomationEnvelope Id="0">
+							<EnvelopeTarget>
+								<PointeeId Value="1036" />
+							</EnvelopeTarget>
+							<Automation>
+								<Events>
+									<FloatEvent Id="0" Time="-63072000" Value="1" />
+									<FloatEvent Id="1" Time="16" Value="0.5" />
+								</Events>
+							</Automation>
+						</AutomationEnvelope>
+						<AutomationEnvelope Id="1">
+							<EnvelopeTarget>
+								<PointeeId Value="1028" />
+							</EnvelopeTarget>
+							<Automation>
+								<Events>
+									<FloatEvent Id="0" Time="-63072000" Value="1" />
+									<FloatEvent Id="1" Time="8" Value="0.8" />
+								</Events>
+							</Automation>
+						</AutomationEnvelope>
+					</Envelopes>
+				</AutomationEnvelopes>
+				<TrackGroupId Value="10" />
+				<DeviceChain>
+					<AudioInputRouting>
+						<Target Value="AudioIn/External/S0" />
+						<UpperDisplayString Value="Ext. In" />
+						<LowerDisplayString Value="1/2" />
+					</AudioInputRouting>
+					<MidiInputRouting>
+						<Target Value="MidiIn/External.All/-1" />
+						<UpperDisplayString Value="Ext: All Ins" />
+						<LowerDisplayString Value="" />
+					</MidiInputRouting>
+					<AudioOutputRouting>
+						<Target Value="AudioOut/GroupTrack" />
+						<UpperDisplayString Value="Group" />
+						<LowerDisplayString Value="" />
+					</AudioOutputRouting>
+					<MidiOutputRouting>
+						<Target Value="MidiOut/None" />
+						<UpperDisplayString Value="None" />
+						<LowerDisplayString Value="" />
+					</MidiOutputRouting>
+					<Mixer>
+						<LomId Value="0" />
+						<On>
+							<LomId Value="0" />
+							<Manual Value="true" />
+							<AutomationTarget Id="1032">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</On>
+						<Sends>
+							<TrackSendHolder Id="0">
+								<Send>
+									<LomId Value="0" />
+									<Manual Value="0.0003162277571" />
+									<MidiControllerRange>
+										<Min Value="0.0003162277571" />
+										<Max Value="1" />
+									</MidiControllerRange>
+									<AutomationTarget Id="1033">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</Send>
+								<EnabledByUser Value="true" />
+							</TrackSendHolder>
+						</Sends>
+						<Speaker>
+							<LomId Value="0" />
+							<Manual Value="true" />
+							<AutomationTarget Id="1034">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</Speaker>
+						<SoloSink Value="false" />
+						<Pan>
+							<LomId Value="0" />
+							<Manual Value="0" />
+							<MidiControllerRange>
+								<Min Value="-1" />
+								<Max Value="1" />
+							</MidiControllerRange>
+							<AutomationTarget Id="1035">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</Pan>
+						<Volume>
+							<LomId Value="0" />
+							<Manual Value="1" />
+							<MidiControllerRange>
+								<Min Value="0.0003162277571" />
+								<Max Value="1.99526238" />
+							</MidiControllerRange>
+							<AutomationTarget Id="1036">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</Volume>
+					</Mixer>
+					<MainSequencer>
+						<ClipSlotList>
+							<ClipSlot Id="0">
+								<LomId Value="0" />
+								<ClipSlot>
+									<Value />
+								</ClipSlot>
+								<HasStop Value="true" />
+								<NeedRefreeze Value="true" />
+							</ClipSlot>
+							<ClipSlot Id="1">
+								<LomId Value="0" />
+								<ClipSlot>
+									<Value>
+										<MidiClip Id="0" Time="0">
+											<LomId Value="0" />
+											<CurrentStart Value="0" />
+											<CurrentEnd Value="4" />
+											<Name Value="Riff" />
+											<Notes>
+												<KeyTracks>
+													<KeyTrack Id="0">
+														<Notes>
+															<MidiNoteEvent Time="0" Duration="1" Velocity="100" VelocityDeviation="0" OffVelocity="64" Probability="1" IsEnabled="true" NoteId="1" />
+														</Notes>
+														<MidiKey Value="60" />
+													</KeyTrack>
+												</KeyTracks>
+												<NoteIdGenerator>
+													<NextId Value="2" />
+												</NoteIdGenerator>
+											</Notes>
+										</MidiClip>
+									</Value>
+								</ClipSlot>
+								<HasStop Value="true" />
+								<NeedRefreeze Value="true" />
+							</ClipSlot>
+						</ClipSlotList>
+					</MainSequencer>
+					<DeviceChain>
+						<Devices>
+							<MidiPitcher Id="0">
+								<LomId Value="0" />
+								<LomIdView Value="0" />
+								<IsExpanded Value="true" />
+								<On>
+									<LomId Value="0" />
+									<Manual Value="true" />
+									<AutomationTarget Id="1022">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</On>
+								<ModulationSourceCount Value="0" />
+								<ParametersListWrapper LomId="0" />
+								<Pointee Id="1023" />
+								<LastSelectedTimeableIndex Value="3" />
+								<LastSelectedClipEnvelopeIndex Value="2" />
+								<LastPresetRef>
+									<Value />
+								</LastPresetRef>
+								<LockedScripts />
+								<IsFolded Value="false" />
+								<ShouldShowPresetName Value="false" />
+								<UserName Value="" />
+								<Annotation Value="" />
+								<SourceContext>
+									<Value />
+								</SourceContext>
+								<Pitch>
+									<LomId Value="0" />
+									<Manual Value="0" />
+									<MidiControllerRange>
+										<Min Value="-128" />
+										<Max Value="128" />
+									</MidiControllerRange>
+									<AutomationTarget Id="1021">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</Pitch>
+							</MidiPitcher>
+							<PluginDevice Id="1">
+								<LomId Value="0" />
+								<LomIdView Value="0" />
+								<IsExpanded Value="true" />
+								<On>
+									<LomId Value="0" />
+									<Manual Value="true" />
+									<AutomationTarget Id="1026">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</On>
+								<ModulationSourceCount Value="0" />
+								<ParametersListWrapper LomId="0" />
+								<Pointee Id="1027" />
+								<LastSelectedTimeableIndex Value="3" />
+								<LastSelectedClipEnvelopeIndex Value="2" />
+								<LastPresetRef>
+									<Value />
+								</LastPresetRef>
+								<LockedScripts />
+								<IsFolded Value="false" />
+								<ShouldShowPresetName Value="false" />
+								<UserName Value="" />
+								<Annotation Value="" />
+								<SourceContext>
+									<Value />
+								</SourceContext>
+								<PluginDesc>
+									<VstPluginInfo Id="0">
+										<Path Value="/Library/Audio/Plug-Ins/VST/Synth.vst" />
+										<PlugName Value="Synth" />
+										<UniqueId Value="1179014196" />
+										<Category Value="2" />
+										<Preset>
+											<VstPreset Id="0">
+												<Type Value="1178747752" />
+												<ProgramCount Value="1" />
+												<ParameterCount Value="2" />
+												<Buffer>
+													000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627
+													28292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F
+													505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F7071727374757677
+													78797A7B7C7D7E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9F
+													A0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBCBDBEBFC0C1C2C3C4C5C6C7
+													C8C9CACBCCCDCECFD0D1D2D3D4D5D6D7D8D9DADBDCDDDEDFE0E1E2E3E4E5E6E7E8E9EAEBECEDEEEF
+													F0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF000102030405060708090A0B0C0D0E0F1011121314151617
+													18191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F
+													404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F6061626364656667
+													68696A6B6C6D6E6F707172737475767778797A7B7C7D7E7F808182838485868788898A8B8C8D8E8F
+													909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7
+													B8B9BABBBCBDBEBFC0C1C2C3C4C5C6C7C8C9CACBCCCDCECFD0D1D2D3D4D5D6D7D8D9DADBDCDDDEDF
+													E0E1E2E3E4E5E6E7E8E9EAEBECEDEEEFF0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF
+												</Buffer>
+												<Name Value="" />
+												<UniqueId Value="1179014196" />
+												<ByteOrder Value="2" />
+											</VstPreset>
+										</Preset>
+									</VstPluginInfo>
+								</PluginDesc>
+								<ParameterList>
+									<PluginFloatParameter Id="0">
+										<ParameterName Value="Cutoff" />
+										<ParameterId Value="5" />
+										<VisualIndex Value="0" />
+										<ParameterValue>
+											<LomId Value="0" />
+											<Manual Value="0.25" />
+											<MidiControllerRange>
+												<Min Value="0" />
+												<Max Value="1" />
+											</MidiControllerRange>
+											<AutomationTarget Id="1024">
+												<LockEnvelope Value="0" />
+											</AutomationTarget>
+										</ParameterValue>
+									</PluginFloatParameter>
+									<PluginFloatParameter Id="1">
+										<ParameterName Value="" />
+										<ParameterId Value="-1" />
+										<VisualIndex Value="1" />
+										<ParameterValue>
+											<LomId Value="0" />
+											<Manual Value="0.25" />
+											<MidiControllerRange>
+												<Min Value="0" />
+												<Max Value="1" />
+											</MidiControllerRange>
+											<AutomationTarget Id="1025">
+												<LockEnvelope Value="0" />
+											</AutomationTarget>
+										</ParameterValue>
+									</PluginFloatParameter>
+								</ParameterList>
+							</PluginDevice>
+							<Limiter Id="2">
+								<LomId Value="0" />
+								<LomIdView Value="0" />
+								<IsExpanded Value="true" />
+								<On>
+									<LomId Value="0" />
+									<Manual Value="true" />
+									<AutomationTarget Id="1030">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</On>
+								<ModulationSourceCount Value="0" />
+								<ParametersListWrapper LomId="0" />
+								<Pointee Id="1031" />
+								<LastSelectedTimeableIndex Value="3" />
+								<LastSelectedClipEnvelopeIndex Value="2" />
+								<LastPresetRef>
+									<Value />
+								</LastPresetRef>
+								<LockedScripts />
+								<IsFolded Value="false" />
+								<ShouldShowPresetName Value="false" />
+								<UserName Value="" />
+								<Annotation Value="" />
+								<SourceContext>
+									<Value />
+								</SourceContext>
+								<Ceiling>
+									<LomId Value="0" />
+									<Manual Value="1" />
+									<MidiControllerRange>
+										<Min Value="0.0003162277571" />
+										<Max Value="1" />
+									</MidiControllerRange>
+									<AutomationTarget Id="1028">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</Ceiling>
+								<Lookahead>
+									<LomId Value="0" />
+									<Manual Value="1" />
+									<AutomationTarget Id="1029">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</Lookahead>
+							</Limiter>
+						</Devices>
+					</DeviceChain>
+				</DeviceChain>
+			</MidiTrack>
+			<MidiTrack Id="14">
+				<LomId Value="0" />
+				<Name>
+					<EffectiveName Value="Hat" />
+					<UserName Value="Hat" />
+					<Annotation Value="" />
+				</Name>
+				<Color Value="3" />
+				<AutomationEnvelopes>
+					<Envelopes />
+				</AutomationEnvelopes>
+				<TrackGroupId Value="10" />
+				<DeviceChain>
+					<AudioInputRouting>
+						<Target Value="AudioIn/External/S0" />
+						<UpperDisplayString Value="Ext. In" />
+						<LowerDisplayString Value="1/2" />
+					</AudioInputRouting>
+					<MidiInputRouting>
+						<Target Value="MidiIn/External.All/-1" />
+						<UpperDisplayString Value="Ext: All Ins" />
+						<LowerDisplayString Value="" />
+					</MidiInputRouting>
+					<AudioOutputRouting>
+						<Target Value="AudioOut/GroupTrack" />
+						<UpperDisplayString Value="Group" />
+						<LowerDisplayString Value="" />
+					</AudioOutputRouting>
+					<MidiOutputRouting>
+						<Target Value="MidiOut/None" />
+						<UpperDisplayString Value="None" />
+						<LowerDisplayString Value="" />
+					</MidiOutputRouting>
+					<Mixer>
+						<LomId Value="0" />
+						<On>
+							<LomId Value="0" />
+							<Manual Value="true" />
+							<AutomationTarget Id="1037">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</On>
+						<Sends>
+							<TrackSendHolder Id="0">
+								<Send>
+									<LomId Value="0" />
+									<Manual Value="0.0003162277571" />
+									<MidiControllerRange>
+										<Min Value="0.0003162277571" />
+										<Max Value="1" />
+									</MidiControllerRange>
+									<AutomationTarget Id="1038">
+										<LockEnvelope Value="0" />
+									</AutomationTarget>
+								</Send>
+								<EnabledByUser Value="true" />
+							</TrackSendHolder>
+						</Sends>
+						<Speaker>
+							<LomId Value="0" />
+							<Manual Value="true" />
+							<AutomationTarget Id="1039">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</Speaker>
+						<SoloSink Value="false" />
+						<Pan>
+							<LomId Value="0" />
+							<Manual Value="0" />
+							<MidiControllerRange>
+								<Min Value="-1" />
+								<Max Value="1" />
+							</MidiControllerRange>
+							<AutomationTarget Id="1040">
+								<LockEnvelope Value="0" />
+							</AutomationTarget>
+						</Pan>
+						<Volume>
+							<LomId Value="0" />
+							<Manual Value="1" />
+							<MidiControllerRange>
+								<Min Value="0.0003162277571" />
+								<Max Value="1.99526238" />
+							</MidiControllerRange>
+							<AutomationTarget Id="1041">
 								<LockEnvelope Value="0" />
 							</AutomationTarget>
 						</Volume>
@@ -517,7 +833,7 @@
 						<On>
 							<LomId Value="0" />
 							<Manual Value="true" />
-							<AutomationTarget Id="1021">
+							<AutomationTarget Id="1042">
 								<LockEnvelope Value="0" />
 							</AutomationTarget>
 						</On>
@@ -530,7 +846,7 @@
 										<Min Value="0.0003162277571" />
 										<Max Value="1" />
 									</MidiControllerRange>
-									<AutomationTarget Id="1022">
+									<AutomationTarget Id="1043">
 										<LockEnvelope Value="0" />
 									</AutomationTarget>
 								</Send>
@@ -540,7 +856,7 @@
 						<Speaker>
 							<LomId Value="0" />
 							<Manual Value="true" />
-							<AutomationTarget Id="1023">
+							<AutomationTarget Id="1044">
 								<LockEnvelope Value="0" />
 							</AutomationTarget>
 						</Speaker>
@@ -552,7 +868,7 @@
 								<Min Value="-1" />
 								<Max Value="1" />
 							</MidiControllerRange>
-							<AutomationTarget Id="1024">
+							<AutomationTarget Id="1045">
 								<LockEnvelope Value="0" />
 							</AutomationTarget>
 						</Pan>
@@ -563,7 +879,7 @@
 								<Min Value="0.0003162277571" />
 								<Max Value="1.99526238" />
 							</MidiControllerRange>
-							<AutomationTarget Id="1025">
+							<AutomationTarget Id="1046">
 								<LockEnvelope Value="0" />
 							</AutomationTarget>
 						</Volume>
@@ -586,7 +902,7 @@
 				<Envelopes>
 					<AutomationEnvelope Id="0">
 						<EnvelopeTarget>
-							<PointeeId Value="1026" />
+							<PointeeId Value="1047" />
 						</EnvelopeTarget>
 						<Automation>
 							<Events>
@@ -596,7 +912,7 @@
 					</AutomationEnvelope>
 					<AutomationEnvelope Id="1">
 						<EnvelopeTarget>
-							<PointeeId Value="1027" />
+							<PointeeId Value="1048" />
 						</EnvelopeTarget>
 						<Automation>
 							<Events>
@@ -618,7 +934,7 @@
 					<On>
 						<LomId Value="0" />
 						<Manual Value="true" />
-						<AutomationTarget Id="1028">
+						<AutomationTarget Id="1049">
 							<LockEnvelope Value="0" />
 						</AutomationTarget>
 					</On>
@@ -626,7 +942,7 @@
 					<Speaker>
 						<LomId Value="0" />
 						<Manual Value="true" />
-						<AutomationTarget Id="1029">
+						<AutomationTarget Id="1050">
 							<LockEnvelope Value="0" />
 						</AutomationTarget>
 					</Speaker>
@@ -638,7 +954,7 @@
 							<Min Value="-1" />
 							<Max Value="1" />
 						</MidiControllerRange>
-						<AutomationTarget Id="1030">
+						<AutomationTarget Id="1051">
 							<LockEnvelope Value="0" />
 						</AutomationTarget>
 					</Pan>
@@ -649,7 +965,7 @@
 							<Min Value="0.0003162277571" />
 							<Max Value="1.99526238" />
 						</MidiControllerRange>
-						<AutomationTarget Id="1031">
+						<AutomationTarget Id="1052">
 							<LockEnvelope Value="0" />
 						</AutomationTarget>
 					</Volume>
@@ -660,18 +976,90 @@
 							<Min Value="60" />
 							<Max Value="200" />
 						</MidiControllerRange>
-						<AutomationTarget Id="1026">
+						<AutomationTarget Id="1047">
 							<LockEnvelope Value="0" />
 						</AutomationTarget>
 					</Tempo>
 					<TimeSignature>
 						<LomId Value="0" />
 						<Manual Value="201" />
-						<AutomationTarget Id="1027">
+						<AutomationTarget Id="1048">
 							<LockEnvelope Value="0" />
 						</AutomationTarget>
 					</TimeSignature>
 				</Mixer>
+				<DeviceChain>
+					<Devices>
+						<Eq8 Id="0">
+							<LomId Value="0" />
+							<LomIdView Value="0" />
+							<IsExpanded Value="true" />
+							<On>
+								<LomId Value="0" />
+								<Manual Value="true" />
+								<AutomationTarget Id="1057">
+									<LockEnvelope Value="0" />
+								</AutomationTarget>
+							</On>
+							<ModulationSourceCount Value="0" />
+							<ParametersListWrapper LomId="0" />
+							<Pointee Id="1058" />
+							<LastSelectedTimeableIndex Value="3" />
+							<LastSelectedClipEnvelopeIndex Value="2" />
+							<LastPresetRef>
+								<Value />
+							</LastPresetRef>
+							<LockedScripts />
+							<IsFolded Value="false" />
+							<ShouldShowPresetName Value="false" />
+							<UserName Value="" />
+							<Annotation Value="" />
+							<SourceContext>
+								<Value />
+							</SourceContext>
+							<Bands.0>
+								<ParameterA>
+									<IsOn>
+										<LomId Value="0" />
+										<Manual Value="true" />
+										<AutomationTarget Id="1053">
+											<LockEnvelope Value="0" />
+										</AutomationTarget>
+									</IsOn>
+									<Mode>
+										<LomId Value="0" />
+										<Manual Value="3" />
+										<AutomationTarget Id="1054">
+											<LockEnvelope Value="0" />
+										</AutomationTarget>
+									</Mode>
+									<Freq>
+										<LomId Value="0" />
+										<Manual Value="300" />
+										<MidiControllerRange>
+											<Min Value="30" />
+											<Max Value="22000" />
+										</MidiControllerRange>
+										<AutomationTarget Id="1055">
+											<LockEnvelope Value="0" />
+										</AutomationTarget>
+									</Freq>
+									<Gain>
+										<LomId Value="0" />
+										<Manual Value="0" />
+										<MidiControllerRange>
+											<Min Value="-15" />
+											<Max Value="15" />
+										</MidiControllerRange>
+										<AutomationTarget Id="1056">
+											<LockEnvelope Value="0" />
+										</AutomationTarget>
+									</Gain>
+								</ParameterA>
+							</Bands.0>
+						</Eq8>
+					</Devices>
+				</DeviceChain>
 			</DeviceChain>
 		</MainTrack>
 		<Scenes>

@@ -374,7 +374,7 @@ func trackCmd(g *globals) *cobra.Command {
 	for i, x := range []*cobra.Command{rename, color, dup, rm, group, ungroup} {
 		[]*editFlags{&f1, &f2, &f3, &f4, &f5, &f6}[i].add(x)
 	}
-	c.AddCommand(rename, color, dup, rm, group, ungroup)
+	c.AddCommand(trackAddCmd(g), rename, color, dup, rm, group, ungroup)
 	return c
 }
 

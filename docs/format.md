@@ -124,10 +124,38 @@ From failures seen in practice:
   while `LastSelectedTimeableIndex` still pointed into it (crash on restore,
   **hypothesis** on the exact cause).
 
+## Devices (Live 12)
+
+- A track's own chain is `DeviceChain/DeviceChain/Devices`; each device is an
+  element named after the device (`Eq8`, `Compressor2`, `OriginalSimpler`,
+  `PluginDevice`...) with a list `Id`. Racks hold further chains under `Branches`.
+- Order on MIDI tracks: MIDI effects (tags starting with `Midi`), the instrument,
+  audio effects. In every MIDI track of the corpus the first device that is not a
+  MIDI effect was the instrument (8 tags, 2,000+ tracks).
+- A parameter is any element with `Manual` and `AutomationTarget`. Its limits are
+  `MidiControllerRange/Min|Max` when present. Booleans are written `true`/`false`;
+  integer parameters without a range are choices (modes).
+- `LastSelectedTimeableIndex` and `LastSelectedClipEnvelopeIndex` are UI state. A
+  copied plug-in device with an emptied `ParameterList` and these indexes kept
+  crashed Live; alsctl resets them to 0 and never empties `ParameterList`.
+- Side-chains: `SideChain/RoutedInput/Routable/Target`, `AudioIn/None` ("No Output")
+  when unused, `AudioIn/Track.N/...` when fed by a track.
+- `FileRef/RelativePathType`: 3 project-relative (`Samples/...`), 5 Live pack
+  (`Core Library`), 6 User Library, 7 built-in devices, 1 a relative path whose
+  base is unclear (seen for preset files; hypothesis),
+  0 and 2 empty. `Path` is absolute.
+
 ## Plug-ins
 
 VST2 devices keep their whole state in `PluginDesc/VstPluginInfo/Preset/VstPreset/Buffer`
-as upper-case hex, 80 characters per line. For a plug-in that stores its state as
-an `.fxp` chunk (`CcnK`/`FPCh`), the chunk starts at byte 60 and its length is the
-big-endian int at bytes 56–60. `ParameterList/PluginFloatParameter` lists only the
-parameters configured in Live.
+as upper-case hex, 80 characters per line, each line indented one tab deeper than
+`<Buffer>` and the closing tag on its own line at `<Buffer>`'s depth (alsctl
+reproduces all 367 buffers of the corpus byte for byte). `VstPreset/Type` was
+`FBCh` (1178747752) for every Serum. An `.fxp` program (`CcnK`, then `FPCh`) holds the
+plug-in id at bytes 16–20 (equal to `VstPluginInfo/UniqueId`), the program name at
+28–56, the chunk length (big-endian) at 56–60 and the chunk from byte 60; written
+into the Buffer, Serum loads it **[verified in Live]**. `ParameterList/PluginFloatParameter`
+lists 128 slots; those with `ParameterId` other than -1 are the parameters
+configured in Live, and Live applies their `Manual` values over the preset.
+`VstPluginInfo/Category` is the VST category: 2 for synths (hypothesis: 1 for
+effects; no effect plug-in in the corpus).

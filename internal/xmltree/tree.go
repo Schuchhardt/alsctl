@@ -70,8 +70,12 @@ type Document struct {
 	Newline string
 }
 
-// Attr returns the decoded value of the named attribute.
+// Attr returns the decoded value of the named attribute (none on a nil node,
+// so n.Find(path).Value() is "" when the path is missing).
 func (n *Node) Attr(name string) (string, bool) {
+	if n == nil {
+		return "", false
+	}
 	for _, a := range n.Attrs {
 		if a.Name == name {
 			return Unescape(a.Raw), true
