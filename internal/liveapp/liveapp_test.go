@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -59,6 +60,9 @@ func TestWaitBridge(t *testing.T) {
 }
 
 func TestQuitNeverForces(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("quit is macOS-only")
+	}
 	pollEvery = 10 * time.Millisecond
 	var calls []string
 	runCmd = func(ctx context.Context, name string, args ...string) ([]byte, error) {
