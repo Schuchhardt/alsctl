@@ -1,7 +1,8 @@
 // Package model gives typed access to the elements of a Live 12 set.
 //
-// The wrappers in model_gen.go are generated from a schema inferred from sets
-// Live 12.0 saved (schema/live-12.0_12049.json, see `alsctl schema infer`).
+// The wrappers in model_gen.go are generated from testdata/fixtures/skeleton12.xml,
+// a synthetic fixture holding the structure of Live 12.0 elements with neutral
+// values (see internal/gen/skeleton and `alsctl schema infer`).
 // Each wrapper is a view over one XML element: reading never changes the
 // document, and setters only rewrite the Value of an element that already
 // exists. Nothing here creates or removes elements, so a wrapper cannot
@@ -19,7 +20,7 @@
 // there.
 package model
 
-//go:generate go run ../../internal/gen/wrappers -schema ../../schema/live-12.0_12049.json -out model_gen.go
+//go:generate go run ../../internal/gen/wrappers -fixture ../../testdata/fixtures/skeleton12.xml -out model_gen.go
 
 import (
 	"errors"

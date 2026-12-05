@@ -59,7 +59,9 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	root.PersistentFlags().BoolVar(&g.json, "json", false, "print machine-readable JSON")
-	root.AddCommand(inspectCmd(g), validateCmd(g), schemaCmd(g), mcpCmd(g), liveCmd(g), bridgeCmd(g), debugCmd(g))
+	root.AddCommand(inspectCmd(g), validateCmd(g),
+		tempoCmd(g), timesigCmd(g), locatorCmd(g), sceneCmd(g), trackCmd(g), mixerCmd(g), routingCmd(g),
+		schemaCmd(g), mcpCmd(g), liveCmd(g), bridgeCmd(g), debugCmd(g))
 	return root
 }
 
@@ -67,6 +69,7 @@ func (g *globals) emit(v any, text func(w io.Writer)) error {
 	if g.json {
 		enc := json.NewEncoder(g.out)
 		enc.SetIndent("", "  ")
+		enc.SetEscapeHTML(false)
 		return enc.Encode(v)
 	}
 	text(g.out)

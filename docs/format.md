@@ -90,6 +90,29 @@ sets without them crashed Live 12 on load.
 `TimeSignature/Manual` encodes the signature as one integer. Only `201` (4/4) has
 been observed; `99·log2(denominator) + numerator − 1` fits it **(hypothesis)**.
 
+## Mixer, routing, scenes, locators (Live 12)
+
+- Volume and send faders store linear gain: `Manual` = 10^(dB/20), so 1 is
+  0 dB. Each parameter carries its limits in `MidiControllerRange/Min|Max`
+  (volume 0.0003162277571..1.99526238 = -70..+6 dB, sends up to 1 = 0 dB).
+  Pan is -1..1. Mute is `Mixer/Speaker/Manual` = false (the track activator).
+- Solo: every track's `Mixer/SoloSink` was `false` in every set seen, so
+  where Live stores a soloed track is unconfirmed **(hypothesis: SoloSink)**.
+- When a parameter has an automation envelope, its default event (the one at
+  `-63072000`) holds the value Live shows; alsctl sets it with `Manual`.
+- Routing elements hold `Target`, `UpperDisplayString`, `LowerDisplayString`.
+  Seen in sets Live wrote: `AudioOut/Main` ("Master" in sets begun before
+  Live 12, "Main" after), `AudioOut/GroupTrack` ("Group"), `AudioOut/None`
+  ("Sends Only"); inputs `AudioIn/External/S0` ("Ext. In", "1/2"),
+  `AudioIn/External/M0` ("1"), `AudioIn/None` ("No Input"),
+  `AudioIn/Track.N/TrackOut` (track name, "Post Mixer").
+- Scene `Id`s and each track's slot `Id`s were 0..n-1 in order in every set
+  seen; alsctl renumbers them that way after inserting or removing a scene.
+- A locator has `LomId` (0), `Time` (beats), `Name`, `Annotation`,
+  `IsSongStart`; Live keeps them sorted by time.
+- Track names: `Name/UserName` is what the user typed (empty for a default
+  name), `Name/EffectiveName` what Live shows. Colors are indexes 0..69.
+
 ## Known crash causes
 
 From failures seen in practice:

@@ -15,6 +15,7 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/Schuchhardt/alsctl/internal/xmltree"
 	"github.com/Schuchhardt/alsctl/pkg/als"
@@ -110,6 +111,16 @@ func NumericKind(kind string, enum []string) string {
 		return KindFloat
 	}
 	return kind
+}
+
+// ValueKind is NumericKind, except for identifiers (Id, LomId, LomIdView,
+// NextPointeeId, TrackGroupId, NoteId...), which stay integers even when a
+// corpus only ever held one value (LomId is always 0).
+func ValueKind(name, kind string, enum []string) string {
+	if kind == KindInt && (strings.HasSuffix(name, "Id") || strings.HasSuffix(name, "IdView")) {
+		return KindInt
+	}
+	return NumericKind(kind, enum)
 }
 
 // Always reports whether every parent seen had this child.

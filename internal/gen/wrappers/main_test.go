@@ -10,7 +10,7 @@ import (
 
 // The committed wrappers must be what the committed schema generates.
 func TestGeneratedUpToDate(t *testing.T) {
-	sc, err := schema.Load("../../../schema/live-12.0_12049.json")
+	sc, err := FromFixture("../../../testdata/fixtures/skeleton12.xml")
 	if err != nil {
 		t.Fatal(err)
 	}

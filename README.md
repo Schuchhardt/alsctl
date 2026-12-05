@@ -62,6 +62,37 @@ alsctl debug roundtrip Song.als    # parse + re-serialize, report byte identity
 | `duplicate_track_name`, `many_disabled_notes` | medium | |
 | `samples_under_documents` | low | macOS permission trap |
 
+### Editing sets offline
+
+Every edit reads the set, applies the change in memory, runs the validator and
+refuses the result if it adds a high or critical problem, serializes it, parses
+it back and validates again, and only then writes atomically. It writes nothing
+unless told where: `-o OUT.als`, `--in-place` (a timestamped backup goes to
+`.alsctl/backups/`) or `--dry-run`. Writing while Live runs needs `--force`.
+
+```sh
+alsctl tempo Song.als 128 -o Edited.als
+alsctl timesig Song.als 7/8 --unverified --dry-run   # only 4/4 is verified
+alsctl locator add Song.als 64 "Drop" --in-place
+alsctl locator move Song.als Drop 72 --in-place
+alsctl scene add Song.als "Verse 2" --at 3 --in-place  # an empty slot on every track
+alsctl scene rm Song.als 5 --delete-clips --in-place
+alsctl track dup Song.als Bass --name "Bass 2" --in-place
+alsctl track group Song.als "Bass 2" Drums --in-place
+alsctl track ungroup Song.als Hat --in-place
+alsctl track rm Song.als id:42 --in-place          # refused while anything refers to it
+alsctl mixer Song.als Bass --volume -6 --pan -0.2 --send A-Reverb=-12 --mute --in-place
+alsctl routing Song.als Vox --input track:Bass --in-place
+alsctl mixer Song.als Bass                         # show volume, pan, mute, sends, routing
+```
+
+TRACK is an exact name, `id:N` or a 0-based index; an ambiguous name is an
+error. New tracks, scenes and slots are cloned from the same set with pointee
+ids renumbered, never written from scratch. Not offered yet: duplicating or
+removing group and return tracks, solo (where Live stores it is unconfirmed),
+routings other than main, group, sends-only, external inputs and another
+track's output.
+
 ### Schemas inferred from your own sets
 
 Ableton publishes no schema for `.als`. `alsctl schema` infers one per Live
@@ -83,9 +114,14 @@ alsctl schema diff schemas/live-11.3_11300.json schemas/live-12.0_12049.json
 schema only knows its source sets, so findings are leads (at most medium), not
 proof of corruption.
 
+alsctl writes gzip headers the way Live does, so `infer` cannot tell its output
+from Live's: point it at sets Live saved.
+
 `pkg/model` holds typed Go wrappers (`Mixer.Volume()`, `MidiClip.SetName()`,
-`MidiNoteEvent.Velocity()`...) generated from the part of the Live 12.0 schema
-committed in `schema/` (structure only, no occurrence counts). Setters change
+`MidiNoteEvent.Velocity()`...) generated from `testdata/fixtures/skeleton12.xml`,
+a synthetic fixture with the structure of Live 12.0 elements and neutral
+values, written by `internal/gen/skeleton` from a schema inferred locally. No
+schema inferred from real sets is committed. Setters change
 values of elements that exist and never create elements; Live's own ids
 (`Id`, `LomId`) are read-only. An integer seen with a single value in the
 corpus (note `Probability="1"`) is typed float64: one value is no evidence of
@@ -169,9 +205,9 @@ internal/ids/        id spaces, allocator, subtree cloning with reference remap
 pkg/als/             public API: LiveSet, Track, ...
 pkg/validate/        structural checks
 pkg/schema/          schema inference, check, diff
-pkg/model/           typed wrappers generated from schema/ (go generate ./pkg/model)
-internal/gen/        the wrapper generator
-schema/              structure of Live 12.0 sets, as inferred (no user data)
+pkg/model/           typed wrappers generated from the skeleton fixture (go generate ./pkg/model)
+pkg/ops/             offline edits: tracks, mixer, routing, scenes, tempo, locators
+internal/gen/        skeleton fixture and wrapper generators
 internal/live/       client for the Remote Script socket
 internal/mcpserver/  MCP server (offline and live tools)
 bridge/              AlsctlBridge Remote Script (embedded in the binary), installer

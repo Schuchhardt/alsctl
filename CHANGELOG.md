@@ -12,5 +12,6 @@
 - AlsctlBridge 2.1.0: socket served on Live's main thread plus a `Live.Base.Timer`; median round trip 300 ms → ~10 ms in Live 12.0. Pipelined commands, `get_bridge_stats`, `bridge_config`.
 - `alsctl live bench`, `live status`, `live wait`, `live restart` (macOS; normal quit only, never forced).
 - `alsctl schema infer|show|check|diff`: a schema per Live version inferred from sets Live saved (structure, kinds, presence; never string values).
-- `pkg/model`: typed wrappers generated from the inferred Live 12.0 schema; setters never create elements.
+- `pkg/model`: typed wrappers generated from a synthetic skeleton fixture; setters never create elements. No schema inferred from real sets is committed.
+- Offline edits (`pkg/ops`): `alsctl tempo`, `timesig`, `locator add|rename|move|rm|list`, `scene add|rm|set|list`, `track rename|color|dup|rm|group|ungroup`, `mixer`, `routing`; each validated before and after serialization, written only with `-o`, `--in-place` (backup) or `--dry-run`.
 - AlsctlBridge 2.2.0: verified writes, deletions, creations, playback and browser loads complete between ticks when Live already shows the effect; failures are still decided on Live's tick.
