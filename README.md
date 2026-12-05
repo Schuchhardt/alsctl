@@ -62,6 +62,35 @@ alsctl debug roundtrip Song.als    # parse + re-serialize, report byte identity
 | `duplicate_track_name`, `many_disabled_notes` | medium | |
 | `samples_under_documents` | low | macOS permission trap |
 
+### Schemas inferred from your own sets
+
+Ableton publishes no schema for `.als`. `alsctl schema` infers one per Live
+version (the `MinorVersion` of the root `<Ableton>` element) from sets you
+point it at, and only from sets Live itself saved, judged by the gzip header.
+For each element tag it records attributes and their kind, children with their
+shape (scalar, automatable parameter, list, struct), kind, presence ratio,
+count range and order. It never records string values, so a schema carries no
+track names, clip names or paths.
+
+```sh
+alsctl schema infer -o schemas/ ~/als-copies   # one live-<version>.json per version
+alsctl schema show schemas/live-12.0_12049.json Mixer
+alsctl schema check --schema schemas/live-12.0_12049.json Edited.als
+alsctl schema diff schemas/live-11.3_11300.json schemas/live-12.0_12049.json
+```
+
+`check` reports elements, children and values the schema has never seen. A
+schema only knows its source sets, so findings are leads (at most medium), not
+proof of corruption.
+
+`pkg/model` holds typed Go wrappers (`Mixer.Volume()`, `MidiClip.SetName()`,
+`MidiNoteEvent.Velocity()`...) generated from the part of the Live 12.0 schema
+committed in `schema/` (structure only, no occurrence counts). Setters change
+values of elements that exist and never create elements; Live's own ids
+(`Id`, `LomId`) are read-only. An integer seen with a single value in the
+corpus (note `Probability="1"`) is typed float64: one value is no evidence of
+an integer type.
+
 ## Driving a running Live (MCP)
 
 Some work needs Live open: auditioning, loading browser devices, firing clips.
@@ -139,6 +168,10 @@ internal/xmltree/    lossless DOM and Live-style writer
 internal/ids/        id spaces, allocator, subtree cloning with reference remap
 pkg/als/             public API: LiveSet, Track, ...
 pkg/validate/        structural checks
+pkg/schema/          schema inference, check, diff
+pkg/model/           typed wrappers generated from schema/ (go generate ./pkg/model)
+internal/gen/        the wrapper generator
+schema/              structure of Live 12.0 sets, as inferred (no user data)
 internal/live/       client for the Remote Script socket
 internal/mcpserver/  MCP server (offline and live tools)
 bridge/              AlsctlBridge Remote Script (embedded in the binary), installer
