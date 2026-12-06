@@ -370,3 +370,41 @@ func BenchmarkDuplicateTrack(b *testing.B) {
 		}
 	}
 }
+
+// Live refuses a set whose freeze-sequencer slots do not match its scenes
+// ("Slot count mismatch"), seen when AddScene extended only the session slots.
+func TestScenesKeepFreezeSlots(t *testing.T) {
+	s := song(t)
+	check := func(when string) {
+		t.Helper()
+		n := len(s.Scenes())
+		for _, tr := range s.Tracks() {
+			for _, l := range sceneLists(tr.Node) {
+				if len(l.Children) != 0 && len(l.Children) != n {
+					t.Fatalf("%s: track %q %s has %d slots for %d scenes", when, tr.Name(), l.Parent.Name, len(l.Children), n)
+				}
+			}
+		}
+	}
+	run(t, s, AddScene(1, "Mid"))
+	check("add")
+	run(t, s, RemoveScene("Intro", true))
+	check("remove")
+	// the validator catches a list that is one short
+	l := s.Tracks()[0].Node
+	for _, tr := range s.Tracks() {
+		if tr.Kind() == "MidiTrack" {
+			l = tr.Node.Find("DeviceChain/FreezeSequencer/ClipSlotList")
+			break
+		}
+	}
+	l.RemoveChild(l.Children[0])
+	rep := validate.Run(s, validate.Options{})
+	found := false
+	for _, f := range rep.Findings {
+		found = found || f.Code == "slot_count_mismatch"
+	}
+	if !found {
+		t.Fatalf("validator missed the short freeze list: %+v", rep.Findings)
+	}
+}

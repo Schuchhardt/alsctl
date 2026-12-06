@@ -23,4 +23,7 @@
 - Changesets (`alsctl plan`, `alsctl apply`, `pkg/changeset`): every offline edit as a YAML or JSON step; one validated transaction; saved plans pin the set, the changeset, the files it reads and the result. Reference in `docs/changesets.md`.
 - `alsctl diff` (`pkg/diff`): differences between two versions of a set by meaning (mixer, devices, parameters, plug-in state, notes, automation, scenes, locators), `--exit-code`.
 - MCP: read-only offline tools `als_diff` and `als_plan`.
+- `alsctl live smoke` (`internal/smoke`): opens copies of sets in the running Live, reads its log (corrupt document, unopenable files, errors, crash) and compares tempo, time signature, tracks, clips and devices as Live shows them with the file.
+- Fix: adding or removing a scene (and fitting a template track to a set) now also resizes the freeze-sequencer slot list; Live refused such sets ("Slot count mismatch"). New validator check `slot_count_mismatch`.
+- Release tooling: GoReleaser builds for macOS, Linux and Windows, a draft GitHub release on a `v*` tag, and a Homebrew cask in `Schuchhardt/homebrew-tap` when a tap token is configured.
 - AlsctlBridge 2.2.0: verified writes, deletions, creations, playback and browser loads complete between ticks when Live already shows the effect; failures are still decided on Live's tick.

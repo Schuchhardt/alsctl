@@ -63,6 +63,27 @@ func emptySlot(s *als.LiveSet, slots []*xmltree.Node) (*xmltree.Node, error) {
 	return c, nil
 }
 
+// sceneLists returns a track's lists that hold one slot per scene: its
+// session clip slots and, on audio and MIDI tracks, the freeze sequencer's
+// slots. Live refuses a set where any of them has another length ("Slot count
+// mismatch"); group and return tracks keep an empty freeze list.
+func sceneLists(track *xmltree.Node) []*xmltree.Node {
+	var out []*xmltree.Node
+	switch track.Name {
+	case "GroupTrack":
+		if l := track.Child("Slots"); l != nil {
+			out = append(out, l)
+		}
+	case "MidiTrack", "AudioTrack":
+		for _, p := range []string{"DeviceChain/MainSequencer/ClipSlotList", "DeviceChain/FreezeSequencer/ClipSlotList"} {
+			if l := track.Find(p); l != nil {
+				out = append(out, l)
+			}
+		}
+	}
+	return out
+}
+
 // AddScene inserts a scene at index at (-1 appends), cloned from the scene
 // it is inserted after (or the first one) with name, annotation, color,
 // tempo and follow action reset, and an empty slot on every track.
@@ -97,17 +118,17 @@ func AddScene(at int, name string) Op {
 		insertAt(list, sc, at)
 		renumber(list.Children)
 		for _, t := range s.Tracks() {
-			slots := t.ClipSlots()
-			if len(slots) == 0 {
-				continue
+			for _, list := range sceneLists(t.Node) {
+				if len(list.Children) == 0 {
+					continue
+				}
+				ns, err := emptySlot(s, list.Children)
+				if err != nil {
+					return r, fmt.Errorf("track %q: %w", t.Name(), err)
+				}
+				insertAt(list, ns, at)
+				renumber(list.Children)
 			}
-			ns, err := emptySlot(s, slots)
-			if err != nil {
-				return r, fmt.Errorf("track %q: %w", t.Name(), err)
-			}
-			parent := slots[0].Parent
-			insertAt(parent, ns, at)
-			renumber(t.ClipSlots())
 		}
 		r.changef("scene %q added at index %d", name, at)
 		return r, nil
@@ -141,10 +162,11 @@ func RemoveScene(sel string, force bool) Op {
 		list.RemoveChild(scenes[i])
 		renumber(list.Children)
 		for _, t := range s.Tracks() {
-			slots := t.ClipSlots()
-			if i < len(slots) {
-				slots[i].Parent.RemoveChild(slots[i])
-				renumber(t.ClipSlots())
+			for _, list := range sceneLists(t.Node) {
+				if i < len(list.Children) {
+					list.RemoveChild(list.Children[i])
+					renumber(list.Children)
+				}
 			}
 		}
 		r.changef("scene %d %q removed", i, name)

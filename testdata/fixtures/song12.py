@@ -89,6 +89,9 @@ def track(kind,tid,nm,group,out,inp=None,slots=None,user=None,envelopes=None,dev
         ms=[E('ClipSlotList',None,*slots)]
         if arr is not None: ms.append(arrangement(*arr))
         dc.append(E('MainSequencer',None,*ms))
+    # Live keeps one freeze slot per scene on audio and MIDI tracks, an empty list elsewhere
+    nfreeze=len(slots) if (kind in ('MidiTrack','AudioTrack') and slots is not None) else 0
+    dc.append(E('FreezeSequencer',None,E('ClipSlotList',None,*[slot(i) for i in range(nfreeze)])))
     devs=list(devices)
     for i,d in enumerate(devs): d.attrs['Id']=str(i)
     dc.append(E('DeviceChain',None,E('Devices',None,*devs)))

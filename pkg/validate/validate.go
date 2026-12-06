@@ -95,6 +95,7 @@ func Run(s *als.LiveSet, opt Options) Report {
 	c.tracks()
 	c.mainEnvelopes(ix)
 	c.timelines()
+	c.slots()
 	c.samples(opt)
 	sort.SliceStable(c.out, func(i, j int) bool { return c.out[i].Severity > c.out[j].Severity })
 	if c.out == nil {
@@ -302,6 +303,34 @@ func (c *checker) tracks() {
 // timelines checks what Live always kept in order in the sets seen:
 // arrangement clips of a lane do not overlap, notes of one pitch do not
 // overlap, each pitch has one KeyTrack, and envelope events are in time order.
+// slots checks that every list holding one slot per scene has one slot per
+// scene. Live refuses the set otherwise ("Slot count mismatch"), confirmed
+// by opening a set whose freeze-sequencer slots were one short.
+func (c *checker) slots() {
+	scenes := len(c.s.Scenes())
+	if scenes == 0 { // Live 8 keeps scenes elsewhere (SceneNames)
+		return
+	}
+	for _, t := range c.s.Tracks() {
+		var lists []string
+		switch t.Kind() {
+		case "GroupTrack":
+			lists = []string{"Slots"}
+		case "MidiTrack", "AudioTrack":
+			lists = []string{"DeviceChain/MainSequencer/ClipSlotList", "DeviceChain/FreezeSequencer/ClipSlotList"}
+		}
+		for _, p := range lists {
+			l := t.Node.Find(p)
+			if l == nil {
+				continue
+			}
+			if n := len(l.Children); n != scenes {
+				c.add(High, "slot_count_mismatch", l.Path(), "track %q has %d slots in %s for %d scenes (Live refuses the set: Slot count mismatch)", t.Name(), n, p, scenes)
+			}
+		}
+	}
+}
+
 func (c *checker) timelines() {
 	num := func(n *xmltree.Node, path string) float64 {
 		f, _ := strconv.ParseFloat(n.Find(path).Value(), 64)

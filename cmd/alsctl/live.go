@@ -17,6 +17,7 @@ import (
 	"github.com/Schuchhardt/alsctl/internal/live"
 	"github.com/Schuchhardt/alsctl/internal/liveapp"
 	"github.com/Schuchhardt/alsctl/internal/mcpserver"
+	"github.com/Schuchhardt/alsctl/internal/smoke"
 )
 
 func mcpCmd(g *globals) *cobra.Command {
@@ -93,7 +94,7 @@ func liveCmd(g *globals) *cobra.Command {
 	}
 	bench.Flags().IntVarP(&benchN, "count", "n", 20, "number of calls")
 	l.AddCommand(bench)
-	l.AddCommand(liveStatusCmd(g, &addr), liveWaitCmd(g, &addr), liveRestartCmd(g, &addr))
+	l.AddCommand(liveStatusCmd(g, &addr), liveWaitCmd(g, &addr), liveRestartCmd(g, &addr), liveSmokeCmd(g, &addr))
 	l.AddCommand(&cobra.Command{
 		Use:   "call COMMAND [PARAMS_JSON|-]",
 		Short: "Send one raw command (params as a JSON object, or - to read it from stdin)",
@@ -387,4 +388,80 @@ func ctxOf(cmd *cobra.Command) context.Context {
 		return ctx
 	}
 	return context.Background()
+}
+
+func liveSmokeCmd(g *globals, addr *string) *cobra.Command {
+	var opt smoke.Options
+	cmd := &cobra.Command{
+		Use:   "smoke SET.als...",
+		Short: "Open copies of sets in the running Live and check that it loads them",
+		Long: "For each set, writes a copy into its own project folder (with the \"Ableton Project Info\"\n" +
+			"found next to the set, or --project-info), opens it in Live, and reads Live's log: corrupt\n" +
+			"document, files it could not open, errors, crash. Then compares what Live shows through\n" +
+			"the bridge (tempo, time signature, tracks, clips, devices) with what alsctl reads.\n\n" +
+			"The given files are never opened, only copies. Refused while Live plays. Opening a set\n" +
+			"replaces the one open in Live: save it first, or Live will ask (and the test stops).",
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			opt.Addr = *addr
+			if !g.json {
+				opt.Progress = func(s string) { fmt.Fprintln(g.errOut, s) }
+			}
+			res, err := smoke.Run(ctxOf(cmd), args, opt)
+			if err != nil {
+				return err
+			}
+			failed := 0
+			for _, r := range res {
+				if !r.OK {
+					failed++
+				}
+			}
+			if err := g.emit(res, func(w io.Writer) {
+				for _, r := range res {
+					verdict := "ok"
+					if !r.OK {
+						verdict = "FAIL: " + r.Problem
+					}
+					fmt.Fprintf(w, "%s: %s (%.1f s)\n", r.Set, verdict, r.Seconds)
+					for _, c := range r.Checks {
+						mark := "ok"
+						if !c.OK {
+							mark = "MISMATCH"
+						} else if strings.HasPrefix(c.Got, "not compared") {
+							mark = c.Got
+						}
+						fmt.Fprintf(w, "  %-24s %s", c.What, mark)
+						if !c.OK {
+							fmt.Fprintf(w, "  alsctl: %s  Live: %s", c.Want, c.Got)
+						}
+						fmt.Fprintln(w)
+					}
+					for _, x := range r.Corrupt {
+						fmt.Fprintln(w, "  corrupt:", x)
+					}
+					if n := len(r.Files); n > 0 {
+						fmt.Fprintf(w, "  %d files Live could not open, e.g. %s\n", n, r.Files[0])
+					}
+					for _, x := range r.Errors {
+						fmt.Fprintln(w, "  log:", x)
+					}
+				}
+				if len(res) < len(args) {
+					fmt.Fprintf(w, "stopped after %d of %d sets\n", len(res), len(args))
+				}
+			}); err != nil {
+				return err
+			}
+			if failed > 0 || len(res) < len(args) {
+				return exitError{code: 1}
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&opt.LogPath, "log", "", "Live's Log.txt (default: the newest Live 12 one)")
+	cmd.Flags().StringVar(&opt.Workdir, "workdir", "", "where to write the copies (default: a new temporary folder)")
+	cmd.Flags().StringVar(&opt.ProjectInfo, "project-info", "", "\"Ableton Project Info\" folder to copy next to each copy")
+	cmd.Flags().DurationVar(&opt.LoadTimeout, "load-timeout", 3*time.Minute, "give up on a set that takes longer to load")
+	return cmd
 }

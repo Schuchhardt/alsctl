@@ -112,6 +112,26 @@
 							</ClipSlot>
 						</ClipSlotList>
 					</MainSequencer>
+					<FreezeSequencer>
+						<ClipSlotList>
+							<ClipSlot Id="0">
+								<LomId Value="0" />
+								<ClipSlot>
+									<Value />
+								</ClipSlot>
+								<HasStop Value="true" />
+								<NeedRefreeze Value="true" />
+							</ClipSlot>
+							<ClipSlot Id="1">
+								<LomId Value="0" />
+								<ClipSlot>
+									<Value />
+								</ClipSlot>
+								<HasStop Value="true" />
+								<NeedRefreeze Value="true" />
+							</ClipSlot>
+						</ClipSlotList>
+					</FreezeSequencer>
 					<DeviceChain>
 						<Devices>
 							<Eq8 Id="0">
@@ -338,6 +358,9 @@
 							</AutomationTarget>
 						</Volume>
 					</Mixer>
+					<FreezeSequencer>
+						<ClipSlotList />
+					</FreezeSequencer>
 					<DeviceChain>
 						<Devices />
 					</DeviceChain>
@@ -816,6 +839,26 @@
 							</ArrangerAutomation>
 						</ClipTimeable>
 					</MainSequencer>
+					<FreezeSequencer>
+						<ClipSlotList>
+							<ClipSlot Id="0">
+								<LomId Value="0" />
+								<ClipSlot>
+									<Value />
+								</ClipSlot>
+								<HasStop Value="true" />
+								<NeedRefreeze Value="true" />
+							</ClipSlot>
+							<ClipSlot Id="1">
+								<LomId Value="0" />
+								<ClipSlot>
+									<Value />
+								</ClipSlot>
+								<HasStop Value="true" />
+								<NeedRefreeze Value="true" />
+							</ClipSlot>
+						</ClipSlotList>
+					</FreezeSequencer>
 					<DeviceChain>
 						<Devices>
 							<MidiPitcher Id="0">
@@ -1120,6 +1163,26 @@
 							</ArrangerAutomation>
 						</ClipTimeable>
 					</MainSequencer>
+					<FreezeSequencer>
+						<ClipSlotList>
+							<ClipSlot Id="0">
+								<LomId Value="0" />
+								<ClipSlot>
+									<Value />
+								</ClipSlot>
+								<HasStop Value="true" />
+								<NeedRefreeze Value="true" />
+							</ClipSlot>
+							<ClipSlot Id="1">
+								<LomId Value="0" />
+								<ClipSlot>
+									<Value />
+								</ClipSlot>
+								<HasStop Value="true" />
+								<NeedRefreeze Value="true" />
+							</ClipSlot>
+						</ClipSlotList>
+					</FreezeSequencer>
 					<DeviceChain>
 						<Devices />
 					</DeviceChain>
@@ -1214,6 +1277,9 @@
 							</AutomationTarget>
 						</Volume>
 					</Mixer>
+					<FreezeSequencer>
+						<ClipSlotList />
+					</FreezeSequencer>
 					<DeviceChain>
 						<Devices />
 					</DeviceChain>

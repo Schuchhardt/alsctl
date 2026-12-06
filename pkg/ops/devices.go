@@ -772,37 +772,38 @@ func dropEnvelopes(track, sub *xmltree.Node) {
 	}
 }
 
-// fitSlots gives the track one clip slot per scene of s.
+// fitSlots gives the track one clip slot per scene of s, in its session
+// slots and its freeze sequencer's.
 func fitSlots(s *als.LiveSet, r *Result, n *xmltree.Node) error {
-	list := n.Find("DeviceChain/MainSequencer/ClipSlotList")
-	if list == nil {
-		return fmt.Errorf("the template has no ClipSlotList")
+	lists := sceneLists(n)
+	if len(lists) == 0 {
+		return fmt.Errorf("the template has no clip slot list")
 	}
 	want := len(s.Scenes())
-	slots := list.ChildrenNamed("ClipSlot")
-	if len(slots) == 0 {
-		return fmt.Errorf("the template has no clip slots to copy")
-	}
-	dropped := 0
-	for len(slots) > want {
-		sl := slots[len(slots)-1]
-		if slotHasClip(sl) {
-			dropped++
+	for _, list := range lists {
+		slots := list.Children
+		if len(slots) == 0 {
+			return fmt.Errorf("the template has no %s slots to copy", list.Parent.Name)
 		}
-		list.RemoveChild(sl)
-		slots = slots[:len(slots)-1]
-	}
-	if dropped > 0 {
-		r.warnf("dropped %d session clips in slots past this set's %d scenes", dropped, want)
-	}
-	for len(slots) < want {
-		ns, err := emptySlot(s, slots)
-		if err != nil {
-			return err
+		dropped := 0
+		for len(list.Children) > want {
+			sl := list.Children[len(list.Children)-1]
+			if slotHasClip(sl) {
+				dropped++
+			}
+			list.RemoveChild(sl)
 		}
-		list.AppendChild(ns)
-		slots = append(slots, ns)
+		if dropped > 0 {
+			r.warnf("dropped %d session clips in slots past this set's %d scenes", dropped, want)
+		}
+		for len(list.Children) < want {
+			ns, err := emptySlot(s, list.Children)
+			if err != nil {
+				return err
+			}
+			list.AppendChild(ns)
+		}
+		renumber(list.Children)
 	}
-	renumber(slots)
 	return nil
 }

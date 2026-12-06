@@ -36,3 +36,4 @@ _audit/
 # Python bytecode (the bridge tests import the script)
 __pycache__/
 *.pyc
+dist/

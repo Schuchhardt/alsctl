@@ -88,7 +88,9 @@ default value. The main track always has envelopes for Tempo and TimeSignature;
 sets without them crashed Live 12 on load.
 
 `TimeSignature/Manual` encodes the signature as one integer. Only `201` (4/4) has
-been observed; `99·log2(denominator) + numerator − 1` fits it **(hypothesis)**.
+been observed in saved sets; `99·log2(denominator) + numerator − 1` fits it, and a
+set written with `200` opened in Live 12.0 as 3/4 **[verified in Live]**. Other
+signatures are untested.
 
 ## Mixer, routing, scenes, locators (Live 12)
 
@@ -111,7 +113,14 @@ been observed; `99·log2(denominator) + numerator − 1` fits it **(hypothesis)*
 - A locator has `LomId` (0), `Time` (beats), `Name`, `Annotation`,
   `IsSongStart`; Live keeps them sorted by time.
 - Track names: `Name/UserName` is what the user typed (empty for a default
-  name), `Name/EffectiveName` what Live shows. Colors are indexes 0..69.
+  name), `Name/EffectiveName` what Live shows. Colors are indexes 0..69. A default
+  name carries the track's number ("16-SoundBites"); Live renumbers it on load
+  when tracks moved **[verified in Live]**, so such a name is not a stable selector.
+- Scene slots: every audio and MIDI track holds one slot per scene twice, in
+  `MainSequencer/ClipSlotList` and in `FreezeSequencer/ClipSlotList` (same shape,
+  never holding a clip in the corpus); group tracks in `Slots`. Group and return
+  tracks keep an empty freeze list. Seen in all 2,465 audio and MIDI tracks of the
+  corpus.
 
 ## MIDI clips, notes and automation (Live 12)
 
@@ -156,6 +165,9 @@ Observed in 22,230 MIDI clips and 1,175 automation envelopes of 81 Live 12.0 set
 From failures seen in practice:
 
 - duplicate list ids (Live refuses the set);
+- a slot list whose length is not the number of scenes, e.g. a freeze list one
+  short after adding a scene (Live refuses the set: "Slot count mismatch",
+  **[verified in Live]**);
 - an ungrouped track routed to `AudioOut/GroupTrack` (crash);
 - the main track missing its Tempo/TimeSignature envelopes (crash);
 - a VST2 `PluginDevice` copied to another track with an empty `ParameterList`

@@ -36,15 +36,22 @@ func printPlan(w io.Writer, p *changeset.Plan) {
 	printDiff(w, p.Diff)
 }
 
+// printDiff prints changes grouped by scope, scopes in order of first
+// appearance.
 func printDiff(w io.Writer, ch []diff.Change) {
-	scope := ""
+	var scopes []string
+	by := map[string][]diff.Change{}
 	for _, c := range ch {
-		if c.Scope != scope {
-			scope = c.Scope
-			fmt.Fprintln(w, scope)
+		if _, ok := by[c.Scope]; !ok {
+			scopes = append(scopes, c.Scope)
 		}
-		line := c.String()
-		fmt.Fprintln(w, "  "+strings.TrimPrefix(line, c.Scope+": "))
+		by[c.Scope] = append(by[c.Scope], c)
+	}
+	for _, sc := range scopes {
+		fmt.Fprintln(w, sc)
+		for _, c := range by[sc] {
+			fmt.Fprintln(w, "  "+strings.TrimPrefix(c.String(), c.Scope+": "))
+		}
 	}
 }
 

@@ -1,0 +1,47 @@
+# Release build: `git tag vX.Y.Z && git push --tags` runs .github/workflows/release.yml.
+# Local dry run: goreleaser release --snapshot --clean (writes dist/, publishes nothing).
+version: 2
+project_name: alsctl
+
+builds:
+  - main: ./cmd/alsctl
+    binary: alsctl
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [LICENSE, NOTICE, README.md, CHANGELOG.md, docs/*]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  disable: true # the release notes come from CHANGELOG.md
+
+release:
+  draft: true # reviewed and published by hand
+
+homebrew_casks:
+  - name: alsctl
+    repository:
+      owner: Schuchhardt
+      name: homebrew-tap
+      token: '{{ index .Env "HOMEBREW_TAP_TOKEN" }}'
+    homepage: https://github.com/Schuchhardt/alsctl
+    description: Inspect, validate and edit Live sets (.als) safely, without opening Live
+    license: Apache-2.0
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    # the binaries are not notarized; without this macOS refuses to run them
+    custom_block: |
+      postflight do
+        if OS.mac?
+          system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/alsctl"]
+        end
+      end

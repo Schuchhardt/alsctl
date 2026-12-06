@@ -7,11 +7,11 @@ safely and without opening Live. Open Live only to listen.
 > endorsed by or sponsored by Ableton AG.** "Ableton" and "Live" are trademarks
 > of Ableton AG, used here only to describe compatibility.
 
-Status: **early (milestone 7 of 8).** Reading, validating, lossless
-round-tripping and offline editing (tracks, mixer, routing, scenes, locators,
-devices, MIDI clips and notes, automation, changesets, semantic diff) work
-today, plus an MCP server and a bridge to a running Live. No edited set has been opened in Live by an automated
-test yet (milestone 8); see [docs/roadmap.md](docs/roadmap.md).
+Status: **early.** Reading, validating, lossless round-tripping and offline
+editing (tracks, mixer, routing, scenes, locators, devices, MIDI clips and notes,
+automation, changesets, semantic diff) work today, plus an MCP server and a
+bridge to a running Live. `alsctl live smoke` opens edited copies in Live and
+checks that Live loads them; see [docs/roadmap.md](docs/roadmap.md).
 
 ## Why
 
@@ -34,8 +34,8 @@ refusal to write while Live is running.
 go install github.com/Schuchhardt/alsctl/cmd/alsctl@latest
 ```
 
-Requires Go 1.25 or later. Prebuilt binaries and a Homebrew formula will come
-with the first release.
+Requires Go 1.25 or later. Prebuilt binaries for macOS, Linux and Windows and a
+Homebrew cask will be published with the first release.
 
 ## Use
 
@@ -255,7 +255,16 @@ alsctl live bench                  # latency of a read-only command
 alsctl live status                 # Live pid and start time, bridge version, open set
 alsctl live wait --version 2.1.0   # block until the bridge answers
 alsctl live restart                # macOS: quit Live normally, start it, wait for the bridge
+alsctl live smoke Edited.als ...   # open copies in Live, check its log and what it shows
 ```
+
+`live smoke` writes a copy of each set into its own project folder (with the
+`Ableton Project Info` found next to the set), opens it in Live and reads Live's
+log: corrupt document, files it could not open, errors, a crash. It then compares
+what Live shows through the bridge (tempo, time signature, tracks, session clips,
+devices, arrangement clips) with what alsctl reads from the file. It refuses while
+Live plays and never opens the given files themselves. Opening a set replaces the
+one open in Live, so save that first.
 
 `live restart` never force-quits: Live still asks before discarding unsaved
 changes and the command waits for your answer. It refuses while a saved set is
@@ -265,7 +274,7 @@ Then in Live: *Settings > Link, Tempo & MIDI > Control Surface: AlsctlBridge.*
 
 `alsctl mcp` exposes:
 
-- **offline tools** (`als_inspect`, `als_validate`) that read `.als` files on
+- **offline tools** (`als_inspect`, `als_validate`, `als_clips`, `als_automation`, `als_diff`, `als_plan`) that read `.als` files on
   disk and never touch Live;
 - **live tools** (session, tracks, clips, notes, devices, browser, mixer,
   routing, arrangement, transport) that act on the set open in Live, over one
