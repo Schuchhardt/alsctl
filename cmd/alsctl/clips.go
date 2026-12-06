@@ -52,7 +52,6 @@ func (g *globals) readNotes(path string, m midiFlags) ([]ops.Note, float64, []st
 	return ops.LoadNotes(b, path, ops.MIDIOptions{Track: m.track, Channel: m.channel})
 }
 
-
 func clipCmd(g *globals) *cobra.Command {
 	c := &cobra.Command{
 		Use:     "clip",
