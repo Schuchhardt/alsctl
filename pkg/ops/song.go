@@ -14,6 +14,13 @@ import (
 // defaultEventTime is where every envelope keeps its default value.
 const defaultEventTime = "-63072000"
 
+// isDefaultTime reports whether an event time is the default event's: Live
+// writes -63072000, other tools have written it as -6.3072e+07.
+func isDefaultTime(tm string) bool {
+	f, err := strconv.ParseFloat(tm, 64)
+	return err == nil && f <= -63072000+1
+}
+
 func mainMixer(s *als.LiveSet) (*xmltree.Node, error) {
 	m := s.MainTrack()
 	if m == nil {
@@ -52,7 +59,7 @@ func setParam(r *Result, track, param *xmltree.Node, what, v string) error {
 	}
 	evs := envelopeEvents(track, param)
 	for _, ev := range evs {
-		if t, _ := ev.Attr("Time"); t == defaultEventTime {
+		if t, _ := ev.Attr("Time"); isDefaultTime(t) {
 			ev.SetAttr("Value", v)
 		}
 	}

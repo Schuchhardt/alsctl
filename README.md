@@ -7,9 +7,11 @@ safely and without opening Live. Open Live only to listen.
 > endorsed by or sponsored by Ableton AG.** "Ableton" and "Live" are trademarks
 > of Ableton AG, used here only to describe compatibility.
 
-Status: **early (milestone 2 of 8).** Reading, validating and lossless
-round-tripping work today, plus an MCP server and a bridge to a running Live. Editing commands land milestone by milestone; see
-[docs/roadmap.md](docs/roadmap.md).
+Status: **early (milestone 6 of 8).** Reading, validating, lossless
+round-tripping and offline editing (tracks, mixer, routing, scenes, locators,
+devices, MIDI clips and notes, automation) work today, plus an MCP server and a
+bridge to a running Live. No edited set has been opened in Live by an automated
+test yet (milestone 8); see [docs/roadmap.md](docs/roadmap.md).
 
 ## Why
 
@@ -131,6 +133,47 @@ alsctl device preset Other.als Bass "Serum - Bass" "PD Strings.fxp" --in-place
 - Not yet: devices inside racks, `.adg` rack presets, moving devices, VST3 and AU
   state.
 
+### MIDI clips, notes and automation
+
+```sh
+alsctl clip list Song.als [Bass]                     # selectors: slot:SCENE, arr:N, at:BEATS, name
+alsctl clip show Song.als Bass arr:0                 # one clip and its notes, as JSON
+alsctl clip add Song.als Bass --at 64 --notes riff.mid --name Riff --in-place
+alsctl clip add Song.als Bass --scene Intro --notes riff.json --length 8 --in-place
+alsctl clip notes Song.als Bass Riff more.json --add --in-place
+alsctl clip export Song.als Bass Riff -o riff.mid    # one clip as a Standard MIDI File
+alsctl clip export Song.als -o song.json             # every MIDI clip of the set
+alsctl clip import Other.als song.json --in-place    # many clips, one transaction
+alsctl clip rm Song.als Bass at:64 --in-place
+alsctl automation list Song.als Bass
+alsctl automation set Song.als Bass volume --points "0=-inf dB,16=0dB,32=-6dB" --in-place
+alsctl automation set Song.als Bass Cutoff --device Synth --file cutoff.json --in-place
+alsctl automation set Song.als main tempo --points "0=128,64=132" --in-place
+alsctl automation rm Song.als Bass volume --in-place
+```
+
+- Notes use the field names of Live's API (`pitch`, `start_time`, `duration`,
+  `velocity`, `mute`, `probability`, `velocity_deviation`, `release_velocity`),
+  in beats from the clip's start, so a script that fed the live tools can write
+  the same notes offline. Unknown fields are an error, not a silent default.
+- A new clip's layout is copied from a MIDI clip of the same set; its notes,
+  envelopes and per-clip state are cleared. Arrangement clips may not overlap
+  (`--replace` deletes the clips a new one overlaps). Notes of one pitch never
+  overlap in a set Live wrote: an overlapping note is cut where the next starts.
+- `.mid` files: format 0 and 1, ticks per quarter note (not SMPTE); times are
+  ticks ÷ resolution, so tempo maps do not move notes. Export writes format 0 at
+  960 ticks per beat with the set's tempo; muted notes are left out.
+- Automation replaces a parameter's arrangement envelope, creating it if needed
+  (copied from an envelope of the set). Values are in the parameter's units and
+  checked against its range; volume and sends also take dB. Points at one time
+  make a step. The tempo envelope is never deleted (Live 12 crashed without it).
+- Rewriting every MIDI clip of a 34-track set (140 clips, 11,650 notes) takes
+  0.3 s end to end; the scripts alsctl replaces needed ~144 s (283 round trips
+  through the live socket) for a song's MIDI.
+- Not yet: clip envelopes, audio clips, warp and groove settings, MPE data
+  (dropped with a warning when notes are replaced), automation inside racks'
+  chains and of the time signature.
+
 ### Schemas inferred from your own sets
 
 Ableton publishes no schema for `.als`. `alsctl schema` infers one per Live
@@ -220,6 +263,8 @@ sent is reported as "outcome unknown" and never retried automatically.
 - **Atomic.** Writes go to a temporary file in the same folder, are fsynced and
   renamed over the original. A timestamped copy of the previous file goes to
   `.alsctl/backups/` next to the set.
+- **All or nothing.** An operation (an import of 140 clips included) is
+  validated as a whole; one bad clip or point and nothing is written.
 - **No surprises with Live.** Writing is refused while Live is running (unless
   `--force`), and refused if the file changed on disk since it was read.
 

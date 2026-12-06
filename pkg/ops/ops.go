@@ -1,12 +1,16 @@
 // Package ops edits Live sets offline: tracks, mixer, routing, scenes, tempo,
-// time signature, locators, devices, device parameters and VST2 presets.
+// time signature, locators, devices, device parameters, VST2 presets, MIDI
+// clips and notes, and arrangement automation.
 //
 // Every operation changes the in-memory document only. Check runs one under
 // the structural validator: it refuses changes that introduce a high or
 // critical finding, and checks that the serialized result parses back to a
 // valid set. New elements are always cloned from elements of the same set
 // (with pointee ids remapped), never written from scratch, except locators,
-// whose five children are known from every Live 12 set seen.
+// whose five children are known from every Live 12 set seen, MIDI notes and
+// key tracks (their attributes and children are the same in every clip
+// seen), automation events, and a MIDI clip in a set that has none (the one
+// layout every Live 12.0 clip seen had).
 package ops
 
 import (

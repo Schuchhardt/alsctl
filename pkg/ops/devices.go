@@ -259,51 +259,9 @@ func SetDeviceParams(trackSel, devSel string, values map[string]string, opt Para
 			if !ok {
 				return r, fmt.Errorf("device %s has no parameter %q (alsctl device params lists them)", who, name)
 			}
-			var v string
-			switch {
-			case p.Kind == schema.KindBool:
-				if v, ok = parseBool(raw); !ok {
-					return r, fmt.Errorf("%s is on/off: use true or false", name)
-				}
-			case p.Min != nil:
-				f, err := strconv.ParseFloat(raw, 64)
-				if err != nil || f != f {
-					return r, fmt.Errorf("%s: %q is not a number", name, raw)
-				}
-				if f < *p.Min || f > *p.Max {
-					return r, fmt.Errorf("%s: %s is outside the parameter's range %s..%s", name, raw, ftoa(*p.Min), ftoa(*p.Max))
-				}
-				v = ftoa(f)
-			case p.Kind == schema.KindInt:
-				i, err := strconv.ParseInt(raw, 10, 64)
-				if err != nil {
-					return r, fmt.Errorf("%s takes an integer (a mode or choice), not %q", name, raw)
-				}
-				v = strconv.FormatInt(i, 10)
-				var enum []string
-				if opt.Schema != nil {
-					if el := opt.Schema.Elements[p.node.Parent.Name]; el != nil {
-						if ch := el.Children[p.node.Name]; ch != nil {
-							enum = ch.Enum
-						}
-					}
-				}
-				switch {
-				case contains(enum, v):
-				case len(enum) > 0 && !opt.Unverified:
-					return r, fmt.Errorf("%s: %s was never seen in your sets (values seen: %s); --unverified to try it", name, v, strings.Join(enum, ", "))
-				case len(enum) == 0 && !opt.Unverified:
-					return r, fmt.Errorf("%s is a choice without a known range: pass --schema with a schema inferred from your sets, or --unverified", name)
-				}
-			default:
-				if !opt.Unverified {
-					return r, fmt.Errorf("%s has no range in the set: --unverified to set it anyway", name)
-				}
-				f, err := strconv.ParseFloat(raw, 64)
-				if err != nil {
-					return r, fmt.Errorf("%s: %q is not a number", name, raw)
-				}
-				v = ftoa(f)
+			v, err := parseParamValue(p, raw, opt)
+			if err != nil {
+				return r, err
 			}
 			if err := setParam(&r, c.Node, p.node, who+" "+name, v); err != nil {
 				return r, err
@@ -318,6 +276,61 @@ func SetDeviceParams(trackSel, devSel string, values map[string]string, opt Para
 		}
 		return r, nil
 	}
+}
+
+// parseParamValue checks a value for a parameter and returns it as Live
+// writes it: on/off for bools, within MidiControllerRange for ranged
+// parameters, a value the schema saw (or Unverified) for integer choices.
+func parseParamValue(p Param, raw string, opt ParamOptions) (string, error) {
+	name := p.Name
+	var v string
+	switch {
+	case p.Kind == schema.KindBool:
+		var ok bool
+		if v, ok = parseBool(raw); !ok {
+			return "", fmt.Errorf("%s is on/off: use true or false", name)
+		}
+	case p.Min != nil:
+		f, err := strconv.ParseFloat(raw, 64)
+		if err != nil || f != f {
+			return "", fmt.Errorf("%s: %q is not a number", name, raw)
+		}
+		if f < *p.Min || f > *p.Max {
+			return "", fmt.Errorf("%s: %s is outside the parameter's range %s..%s", name, raw, ftoa(*p.Min), ftoa(*p.Max))
+		}
+		v = ftoa(f)
+	case p.Kind == schema.KindInt:
+		i, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			return "", fmt.Errorf("%s takes an integer (a mode or choice), not %q", name, raw)
+		}
+		v = strconv.FormatInt(i, 10)
+		var enum []string
+		if opt.Schema != nil {
+			if el := opt.Schema.Elements[p.node.Parent.Name]; el != nil {
+				if ch := el.Children[p.node.Name]; ch != nil {
+					enum = ch.Enum
+				}
+			}
+		}
+		switch {
+		case contains(enum, v):
+		case len(enum) > 0 && !opt.Unverified:
+			return "", fmt.Errorf("%s: %s was never seen in your sets (values seen: %s); --unverified to try it", name, v, strings.Join(enum, ", "))
+		case len(enum) == 0 && !opt.Unverified:
+			return "", fmt.Errorf("%s is a choice without a known range: pass --schema with a schema inferred from your sets, or --unverified", name)
+		}
+	default:
+		if !opt.Unverified {
+			return "", fmt.Errorf("%s has no range in the set: --unverified to set it anyway", name)
+		}
+		f, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return "", fmt.Errorf("%s: %q is not a number", name, raw)
+		}
+		v = ftoa(f)
+	}
+	return v, nil
 }
 
 func contains(list []string, v string) bool {

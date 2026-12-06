@@ -10,8 +10,8 @@ check against a local corpus of real sets (`ALSCTL_CORPUS`, never committed).
 | 3 | Inferred schema per Live version (`alsctl schema infer`) and generated typed wrappers | **done** |
 | 4 | Tracks, mixer, routing, scenes, tempo, time signature, locators | **done** |
 | 5 | Templates imported from your own sets (`alsctl templates import`), devices, parameters by name, VST2 presets | **done** |
-| 6 | MIDI clips and notes (JSON and `.mid`), automation | next |
-| 7 | `plan` / `apply` changesets from YAML or JSON, semantic `diff` | |
+| 6 | MIDI clips and notes (JSON and `.mid`), automation | **done** |
+| 7 | `plan` / `apply` changesets from YAML or JSON, semantic `diff` | next |
 | 8 | Smoke test that opens edited copies in Live and reads its log; release tooling (goreleaser, Homebrew) | |
 
 ## Baseline to beat
@@ -22,4 +22,4 @@ Measured on the author's machine with the Python scripts alsctl replaces:
 |---|---|---|
 | Open, parse, serialize and compress a 16 MB set | ~1.1 s | 0.18 s |
 | Parse only | 0.29 s | 0.06 s |
-| Write all MIDI of a song through the live socket (283 round trips) | ~144 s | target: one offline transaction, < 1 s (milestone 6) |
+| Write all MIDI of a song through the live socket (283 round trips) | ~144 s | 0.3 s: 140 clips, 11,650 notes, one transaction with validation and backup (milestone 6) |

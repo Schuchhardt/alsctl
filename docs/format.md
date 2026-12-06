@@ -113,6 +113,44 @@ been observed; `99·log2(denominator) + numerator − 1` fits it **(hypothesis)*
 - Track names: `Name/UserName` is what the user typed (empty for a default
   name), `Name/EffectiveName` what Live shows. Colors are indexes 0..69.
 
+## MIDI clips, notes and automation (Live 12)
+
+Observed in 22,230 MIDI clips and 1,175 automation envelopes of 81 Live 12.0 sets:
+
+- Every `MidiClip` has the same 41 children, in the same order.
+- Session clips sit in `ClipSlot/ClipSlot/Value/MidiClip` with `Id="0"` and
+  `Time="0"`. Arrangement clips sit in
+  `MainSequencer/ClipTimeable/ArrangerAutomation/Events`, sorted by time, never
+  overlapping; their `Time` always equals `CurrentStart`, and `CurrentEnd` is
+  where the clip ends on the arrangement. Their `Id`s are unique but not always
+  0..n-1.
+- `Loop/LoopStart`, `LoopEnd` and `LoopOn`: with the loop on, `OutMarker` equals
+  `LoopEnd`, and an arrangement clip may be longer than its loop (it repeats).
+  With the loop off, `LoopStart`/`LoopEnd` match the clip's played region in
+  most clips (215 of 233) and `HiddenLoop*` keep the inactive brace
+  **(hypothesis: start and end markers)**.
+- Notes: `Notes/KeyTracks/KeyTrack@Id` with `Notes/MidiNoteEvent` and `MidiKey`;
+  one `KeyTrack` per key (usually in ascending key order, not always), events in
+  time order, never overlapping on one key. `MidiNoteEvent` attributes, in this
+  order: `Time Duration Velocity VelocityDeviation OffVelocity Probability
+  IsEnabled NoteId`; times are beats from the clip's content start. A muted note
+  is `IsEnabled="false"`. Velocities may be fractional.
+- `NoteId`s are unique within a clip and `NoteIdGenerator/NextId` is greater
+  than all of them. `PerNoteEventStore/EventLists` (MPE) and
+  `NoteProbabilityGroups` were always empty, so how they refer to notes is
+  unconfirmed **(hypothesis: by NoteId)**.
+- Envelopes: `AutomationEnvelope@Id` with `EnvelopeTarget/PointeeId` and
+  `Automation/{Events, AutomationTransformViewState}`. The event element follows
+  the parameter: `FloatEvent` for ranged parameters, `BoolEvent` for switches,
+  `EnumEvent` for integers without a range. Events are in time order with ids
+  0..n-1; several events may share a time (steps). Some `FloatEvent`s carry
+  `CurveControl1X/1Y/2X/2Y` (curved segments). The default event's value is not
+  always the parameter's `Manual`.
+- The tempo's `MidiControllerRange` is 60..200 in every set: the range of a MIDI
+  mapping, not of the tempo (20..999).
+- Clip envelopes (`MidiClip/Envelopes/Envelopes/ClipEnvelope`) add `LoopSlot`
+  and `ScrollerTimePreserver`; alsctl does not write them yet.
+
 ## Known crash causes
 
 From failures seen in practice:

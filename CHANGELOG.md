@@ -16,4 +16,8 @@
 - Offline edits (`pkg/ops`): `alsctl tempo`, `timesig`, `locator add|rename|move|rm|list`, `scene add|rm|set|list`, `track rename|color|dup|rm|group|ungroup`, `mixer`, `routing`; each validated before and after serialization, written only with `-o`, `--in-place` (backup) or `--dry-run`.
 - Templates (`pkg/templates`, `alsctl templates import|list|show|rm`): track and device subtrees from your sets and `.adv` presets, stored locally with provenance, never shipped.
 - `alsctl track add` from a template (fitted to the set's returns, scenes and routing); `alsctl device list|params|set|add|rm|preset`: devices from templates in category order, parameters by name within their ranges, VST2 `.fxp` programs into plug-in state.
+- MIDI clips (`alsctl clip list|show|add|notes|import|export|rm`): arrangement and session clips from JSON (Live API note fields) or `.mid` files, cloned from a clip of the same set; whole-song import in one validated transaction; `.mid` export.
+- Automation (`alsctl automation list|show|set|rm`): arrangement envelopes for mixer and device parameters, values checked against each parameter's range, dB for faders, tempo envelope kept.
+- Validator: overlapping arrangement clips, duplicate key tracks, overlapping notes of one pitch, unsorted envelope events.
+- MCP: read-only offline tools `als_clips` and `als_automation`.
 - AlsctlBridge 2.2.0: verified writes, deletions, creations, playback and browser loads complete between ticks when Live already shows the effect; failures are still decided on Live's tick.

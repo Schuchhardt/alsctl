@@ -87,7 +87,7 @@ func TestToolList(t *testing.T) {
 	for _, tool := range res.Tools {
 		names[tool.Name] = tool
 	}
-	for _, want := range []string{"als_inspect", "als_validate", "get_session_info", "add_notes_to_clip",
+	for _, want := range []string{"als_inspect", "als_validate", "als_clips", "als_automation", "get_session_info", "add_notes_to_clip",
 		"get_session_snapshot", "set_track_mixer", "modify_notes", "get_remote_script_info", "load_drum_kit"} {
 		if names[want] == nil {
 			t.Errorf("missing tool %s", want)
@@ -130,6 +130,28 @@ func TestOfflineInspect(t *testing.T) {
 	out := text(t, res)
 	if !strings.Contains(out, "missing.als") || !strings.Contains(out, `"error"`) {
 		t.Fatalf("%s", out)
+	}
+}
+
+func TestOfflineClipsAndAutomation(t *testing.T) {
+	cs := connect(t, Options{NoLive: true})
+	call := func(name string, args map[string]any) string {
+		t.Helper()
+		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
+		if err != nil || res.IsError {
+			t.Fatalf("%s: %v %s", name, err, text(t, res))
+		}
+		return text(t, res)
+	}
+	song := "../../testdata/fixtures/song12.xml"
+	if out := call("als_clips", map[string]any{"path": song}); !strings.Contains(out, `"selector":"arr:1"`) {
+		t.Fatalf("clips: %s", out)
+	}
+	if out := call("als_clips", map[string]any{"path": song, "track": "Kick", "clip": "Kick B"}); !strings.Contains(out, `"pitch":38`) {
+		t.Fatalf("clip: %s", out)
+	}
+	if out := call("als_automation", map[string]any{"path": song, "track": "Kick"}); !strings.Contains(out, `"target":"Limiter/Ceiling"`) {
+		t.Fatalf("automation: %s", out)
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Schuchhardt/alsctl/internal/live"
 	"github.com/Schuchhardt/alsctl/pkg/als"
+	"github.com/Schuchhardt/alsctl/pkg/ops"
 	"github.com/Schuchhardt/alsctl/pkg/validate"
 )
 
@@ -357,5 +358,64 @@ func addOfflineTools(s *mcp.Server) {
 			out.Files = append(out.Files, fr)
 		}
 		return nil, out, nil
+	})
+	type clipsIn struct {
+		Path  string `json:"path" jsonschema:"path of the .als file"`
+		Track string `json:"track,omitempty" jsonschema:"track name, id:N or index; empty lists every MIDI track"`
+		Clip  string `json:"clip,omitempty" jsonschema:"with track: slot:SCENE, arr:N, at:BEATS or the clip name, to get its notes"`
+	}
+	type clipsOut struct {
+		Clips []ops.ClipInfo `json:"clips,omitempty"`
+		Clip  *ops.Clip      `json:"clip,omitempty"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "als_clips",
+		Description: "Read the MIDI clips of a Live set on disk (offline): without clip, list them (session slots and " +
+			"arrangement, with selectors); with track and clip, return that clip and its notes (pitch, start_time, " +
+			"duration, velocity in beats). To write clips offline use the alsctl CLI (clip add/notes/import) while Live is closed.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in clipsIn) (*mcp.CallToolResult, clipsOut, error) {
+		set, err := als.Open(in.Path)
+		if err != nil {
+			return nil, clipsOut{}, err
+		}
+		if in.Clip != "" {
+			if in.Track == "" {
+				return nil, clipsOut{}, fmt.Errorf("clip needs track")
+			}
+			c, err := ops.ReadClip(set, in.Track, in.Clip)
+			if err != nil {
+				return nil, clipsOut{}, err
+			}
+			return nil, clipsOut{Clip: &c}, nil
+		}
+		list, err := ops.ListClips(set, in.Track)
+		return nil, clipsOut{Clips: list}, err
+	})
+
+	type autoIn struct {
+		Path   string `json:"path" jsonschema:"path of the .als file"`
+		Track  string `json:"track" jsonschema:"track name, id:N, index, or main"`
+		Param  string `json:"param,omitempty" jsonschema:"volume, pan, mute, send:RETURN, tempo, or a device parameter with device; empty lists the track's envelopes"`
+		Device string `json:"device,omitempty" jsonschema:"device on the track (index, id:N or name) for a device parameter"`
+	}
+	type autoOut struct {
+		Envelopes []ops.Envelope `json:"envelopes"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "als_automation",
+		Description: "Read arrangement automation of a Live set on disk (offline): a track's envelopes, or one parameter's points (time in beats, value in the parameter's units).",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in autoIn) (*mcp.CallToolResult, autoOut, error) {
+		set, err := als.Open(in.Path)
+		if err != nil {
+			return nil, autoOut{}, err
+		}
+		if in.Param == "" {
+			es, err := ops.ListEnvelopes(set, in.Track)
+			return nil, autoOut{Envelopes: es}, err
+		}
+		e, err := ops.ReadEnvelope(set, in.Track, in.Device, in.Param)
+		return nil, autoOut{Envelopes: []ops.Envelope{e}}, err
 	})
 }

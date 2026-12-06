@@ -94,6 +94,7 @@ func Run(s *als.LiveSet, opt Options) Report {
 	c.refs(ix)
 	c.tracks()
 	c.mainEnvelopes(ix)
+	c.timelines()
 	c.samples(opt)
 	sort.SliceStable(c.out, func(i, j int) bool { return c.out[i].Severity > c.out[j].Severity })
 	if c.out == nil {
@@ -294,6 +295,97 @@ func (c *checker) tracks() {
 		}
 		if n := len(t.Sends()); n != returns {
 			c.add(High, "sends_vs_returns", t.Node.Path(), "%s has %d sends but the set has %d return tracks", where, n, returns)
+		}
+	}
+}
+
+// timelines checks what Live always kept in order in the sets seen:
+// arrangement clips of a lane do not overlap, notes of one pitch do not
+// overlap, each pitch has one KeyTrack, and envelope events are in time order.
+func (c *checker) timelines() {
+	num := func(n *xmltree.Node, path string) float64 {
+		f, _ := strconv.ParseFloat(n.Find(path).Value(), 64)
+		return f
+	}
+	attr := func(n *xmltree.Node, a string) float64 {
+		v, _ := n.Attr(a)
+		f, _ := strconv.ParseFloat(v, 64)
+		return f
+	}
+	const eps = 1e-3 // Live leaves sub-millibeat gaps and overlaps from float rounding
+	nOverlap, nNotes, nKeys, nEnv := 0, 0, 0, 0
+	c.s.Doc.Root.Walk(func(n *xmltree.Node) bool {
+		switch n.Name {
+		case "ArrangerAutomation":
+			ev := n.Child("Events")
+			if ev == nil {
+				return false
+			}
+			var prevEnd float64
+			var prev *xmltree.Node
+			for _, cl := range ev.Children {
+				if cl.Child("CurrentStart") == nil {
+					continue
+				}
+				st := num(cl, "CurrentStart")
+				if prev != nil && st < prevEnd-eps {
+					if nOverlap < 10 {
+						c.add(High, "arrangement_clips_overlap", cl.Path(), "clip %q starts at beat %g, before clip %q ends at %g (Live never stores overlapping clips on one lane)", cl.Find("Name").Value(), st, prev.Find("Name").Value(), prevEnd)
+					}
+					nOverlap++
+				}
+				prev, prevEnd = cl, num(cl, "CurrentEnd")
+			}
+			return true
+		case "KeyTracks":
+			keys := map[string]bool{}
+			for _, kt := range n.Children {
+				k := kt.Find("MidiKey").Value()
+				if keys[k] {
+					if nKeys < 10 {
+						c.add(High, "duplicate_key_track", n.Path(), "two KeyTracks hold MIDI key %s", k)
+					}
+					nKeys++
+				}
+				keys[k] = true
+				evs := kt.FindAll("Notes/MidiNoteEvent")
+				for i := 1; i < len(evs); i++ {
+					a, b := evs[i-1], evs[i]
+					if attr(a, "Time")+attr(a, "Duration") > attr(b, "Time")+eps || attr(b, "Time") < attr(a, "Time") {
+						if nNotes < 10 {
+							c.add(Medium, "notes_overlap", kt.Path(), "notes of MIDI key %s overlap or are out of order at beat %g", k, attr(b, "Time"))
+						}
+						nNotes++
+						break
+					}
+				}
+			}
+			return false
+		case "AutomationEnvelope", "ClipEnvelope":
+			ev := n.Find("Automation/Events")
+			if ev == nil {
+				return false
+			}
+			for i := 1; i < len(ev.Children); i++ {
+				if attr(ev.Children[i], "Time") < attr(ev.Children[i-1], "Time") {
+					if nEnv < 10 {
+						c.add(High, "envelope_events_unsorted", ev.Path(), "automation events are not in time order (at event %d)", i)
+					}
+					nEnv++
+					break
+				}
+			}
+			return false
+		}
+		return true
+	})
+	for _, x := range []struct {
+		n    int
+		sev  Severity
+		code string
+	}{{nOverlap, High, "arrangement_clips_overlap"}, {nKeys, High, "duplicate_key_track"}, {nNotes, Medium, "notes_overlap"}, {nEnv, High, "envelope_events_unsorted"}} {
+		if x.n > 10 {
+			c.add(x.sev, x.code, "", "%d more", x.n-10)
 		}
 	}
 }
