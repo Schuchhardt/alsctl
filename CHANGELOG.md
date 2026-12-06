@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 — 2026-12-06
+
+First release.
 
 - Lossless XML tree for Live sets: byte-identical round trip, Live-style layout for edited nodes.
 - Container: gzip with Live's header, atomic writes, timestamped backups, refusal to write while Live runs or when the file changed since it was read.
