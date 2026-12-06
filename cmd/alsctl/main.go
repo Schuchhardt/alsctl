@@ -62,6 +62,7 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	root.AddCommand(inspectCmd(g), validateCmd(g),
 		tempoCmd(g), timesigCmd(g), locatorCmd(g), sceneCmd(g), trackCmd(g), mixerCmd(g), routingCmd(g),
 		deviceCmd(g), templatesCmd(g), clipCmd(g), automationCmd(g),
+		planCmd(g), applyCmd(g), diffCmd(g),
 		schemaCmd(g), mcpCmd(g), liveCmd(g), bridgeCmd(g), debugCmd(g))
 	return root
 }

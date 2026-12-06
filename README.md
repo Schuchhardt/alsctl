@@ -7,10 +7,10 @@ safely and without opening Live. Open Live only to listen.
 > endorsed by or sponsored by Ableton AG.** "Ableton" and "Live" are trademarks
 > of Ableton AG, used here only to describe compatibility.
 
-Status: **early (milestone 6 of 8).** Reading, validating, lossless
+Status: **early (milestone 7 of 8).** Reading, validating, lossless
 round-tripping and offline editing (tracks, mixer, routing, scenes, locators,
-devices, MIDI clips and notes, automation) work today, plus an MCP server and a
-bridge to a running Live. No edited set has been opened in Live by an automated
+devices, MIDI clips and notes, automation, changesets, semantic diff) work
+today, plus an MCP server and a bridge to a running Live. No edited set has been opened in Live by an automated
 test yet (milestone 8); see [docs/roadmap.md](docs/roadmap.md).
 
 ## Why
@@ -174,6 +174,38 @@ alsctl automation rm Song.als Bass volume --in-place
   (dropped with a warning when notes are replaced), automation inside racks'
   chains and of the time signature.
 
+### Changesets and diff
+
+Many edits in one reviewed transaction, from YAML or JSON
+([reference](docs/changesets.md)):
+
+```yaml
+steps:
+  - op: tempo
+    bpm: 128
+  - op: clip.add
+    track: Bass
+    start: 64
+    notes_file: riff.mid
+  - op: automation.set
+    track: Bass
+    param: volume
+    points: [{time: 64, value: -inf dB}, {time: 80, value: 0dB}]
+```
+
+```sh
+alsctl plan Song.als changes.yaml -o plan.json   # what would change; writes nothing
+alsctl apply Song.als changes.yaml --plan plan.json --in-place
+alsctl diff .alsctl/backups/Song.<time>.als Song.als   # what changed, by meaning
+```
+
+- Every step is validated before the next; if one fails, nothing is written.
+- A saved plan pins the set, the changeset, every file it reads and the result:
+  `apply --plan` refuses if any of them changed since you reviewed it.
+- `diff` compares tempo, locators, scenes, tracks, mixer, routing, devices and
+  their parameters, plug-in state, MIDI notes and automation; tracks and devices
+  are matched by id, so it compares versions of one set.
+
 ### Schemas inferred from your own sets
 
 Ableton publishes no schema for `.als`. `alsctl schema` infers one per Live
@@ -292,6 +324,8 @@ pkg/model/           typed wrappers generated from the skeleton fixture (go gene
 pkg/ops/             offline edits: tracks, mixer, routing, scenes, tempo, locators,
                      devices, parameters, VST2 presets
 pkg/templates/       local template store (never shipped)
+pkg/changeset/       YAML/JSON changesets, plans
+pkg/diff/            semantic diff of two sets
 internal/gen/        skeleton fixture and wrapper generators
 internal/live/       client for the Remote Script socket
 internal/mcpserver/  MCP server (offline and live tools)

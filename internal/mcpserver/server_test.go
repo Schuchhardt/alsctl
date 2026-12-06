@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -87,7 +89,7 @@ func TestToolList(t *testing.T) {
 	for _, tool := range res.Tools {
 		names[tool.Name] = tool
 	}
-	for _, want := range []string{"als_inspect", "als_validate", "als_clips", "als_automation", "get_session_info", "add_notes_to_clip",
+	for _, want := range []string{"als_inspect", "als_validate", "als_clips", "als_automation", "als_diff", "als_plan", "get_session_info", "add_notes_to_clip",
 		"get_session_snapshot", "set_track_mixer", "modify_notes", "get_remote_script_info", "load_drum_kit"} {
 		if names[want] == nil {
 			t.Errorf("missing tool %s", want)
@@ -152,6 +154,14 @@ func TestOfflineClipsAndAutomation(t *testing.T) {
 	}
 	if out := call("als_automation", map[string]any{"path": song, "track": "Kick"}); !strings.Contains(out, `"target":"Limiter/Ceiling"`) {
 		t.Fatalf("automation: %s", out)
+	}
+	if out := call("als_diff", map[string]any{"old": song, "new": song}); !strings.Contains(out, `"changes":[]`) {
+		t.Fatalf("diff: %s", out)
+	}
+	csf := filepath.Join(t.TempDir(), "c.yaml")
+	_ = os.WriteFile(csf, []byte("steps:\n  - op: tempo\n    bpm: 99\n"), 0o644)
+	if out := call("als_plan", map[string]any{"path": song, "changeset": csf}); !strings.Contains(out, `"to":"99"`) {
+		t.Fatalf("plan: %s", out)
 	}
 }
 

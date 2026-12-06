@@ -49,35 +49,9 @@ func (g *globals) readNotes(path string, m midiFlags) ([]ops.Note, float64, []st
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	if strings.EqualFold(filepath.Ext(path), ".mid") || strings.EqualFold(filepath.Ext(path), ".midi") || bytes.HasPrefix(b, []byte("MThd")) {
-		f, err := ops.ReadMIDI(b, ops.MIDIOptions{Track: m.track, Channel: m.channel})
-		if err != nil {
-			return nil, 0, nil, fmt.Errorf("%s: %w", path, err)
-		}
-		return f.Notes, f.Length, f.Warnings, nil
-	}
-	b = bytes.TrimSpace(b)
-	var notes []ops.Note
-	if bytes.HasPrefix(b, []byte("[")) {
-		err = strictJSON(b, &notes)
-	} else {
-		var c ops.Clip
-		err = strictJSON(b, &c)
-		notes = c.Notes
-	}
-	if err != nil {
-		return nil, 0, nil, fmt.Errorf("%s: %w", path, err)
-	}
-	return notes, 0, nil, nil
+	return ops.LoadNotes(b, path, ops.MIDIOptions{Track: m.track, Channel: m.channel})
 }
 
-// strictJSON decodes refusing unknown fields, so a misspelled "start" or
-// "velocty" is an error rather than a silent default.
-func strictJSON(b []byte, v any) error {
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	return d.Decode(v)
-}
 
 func clipCmd(g *globals) *cobra.Command {
 	c := &cobra.Command{
@@ -307,7 +281,7 @@ func clipCmd(g *globals) *cobra.Command {
 				return err
 			}
 			var song ops.Song
-			if err := strictJSON(b, &song); err != nil {
+			if err := ops.StrictJSON(b, &song); err != nil {
 				return fmt.Errorf("%s: %w", args[1], err)
 			}
 			return g.edit(args[0], &fi, ops.ImportClips(song, ops.AddOptions{Replace: replaceI}))

@@ -11,8 +11,8 @@ check against a local corpus of real sets (`ALSCTL_CORPUS`, never committed).
 | 4 | Tracks, mixer, routing, scenes, tempo, time signature, locators | **done** |
 | 5 | Templates imported from your own sets (`alsctl templates import`), devices, parameters by name, VST2 presets | **done** |
 | 6 | MIDI clips and notes (JSON and `.mid`), automation | **done** |
-| 7 | `plan` / `apply` changesets from YAML or JSON, semantic `diff` | next |
-| 8 | Smoke test that opens edited copies in Live and reads its log; release tooling (goreleaser, Homebrew) | |
+| 7 | `plan` / `apply` changesets from YAML or JSON, semantic `diff` | **done** |
+| 8 | Smoke test that opens edited copies in Live and reads its log; release tooling (goreleaser, Homebrew) | next |
 
 ## Baseline to beat
 

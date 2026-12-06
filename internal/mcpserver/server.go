@@ -15,6 +15,8 @@ import (
 
 	"github.com/Schuchhardt/alsctl/internal/live"
 	"github.com/Schuchhardt/alsctl/pkg/als"
+	"github.com/Schuchhardt/alsctl/pkg/changeset"
+	"github.com/Schuchhardt/alsctl/pkg/diff"
 	"github.com/Schuchhardt/alsctl/pkg/ops"
 	"github.com/Schuchhardt/alsctl/pkg/validate"
 )
@@ -417,5 +419,45 @@ func addOfflineTools(s *mcp.Server) {
 		}
 		e, err := ops.ReadEnvelope(set, in.Track, in.Device, in.Param)
 		return nil, autoOut{Envelopes: []ops.Envelope{e}}, err
+	})
+
+	type diffIn struct {
+		Old string `json:"old" jsonschema:"path of the older .als (e.g. a backup)"`
+		New string `json:"new" jsonschema:"path of the newer .als"`
+	}
+	type diffOut struct {
+		Changes []diff.Change `json:"changes"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "als_diff",
+		Description: "Differences between two versions of a Live set on disk, by meaning: tempo, locators, scenes, tracks, " +
+			"mixer, routing, devices and parameters, plug-in state, MIDI clips and notes, automation. Tracks and devices " +
+			"are matched by id, so compare versions of one set (a set and its backup).",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in diffIn) (*mcp.CallToolResult, diffOut, error) {
+		a, err := als.Open(in.Old)
+		if err != nil {
+			return nil, diffOut{}, err
+		}
+		b, err := als.Open(in.New)
+		if err != nil {
+			return nil, diffOut{}, err
+		}
+		return nil, diffOut{Changes: diff.Compare(a, b)}, nil
+	})
+
+	type planIn struct {
+		Path      string `json:"path" jsonschema:"path of the .als file"`
+		Changeset string `json:"changeset" jsonschema:"path of a changeset (.yaml or .json)"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "als_plan",
+		Description: "Run a changeset (YAML or JSON list of steps: " + strings.Join(changeset.Ops(), ", ") + ") on a Live set " +
+			"in memory and return what each step would change and the resulting differences. Writes nothing; apply it " +
+			"with `alsctl apply` while Live is closed.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in planIn) (*mcp.CallToolResult, *changeset.Plan, error) {
+		p, _, err := changeset.MakePlan(in.Path, in.Changeset)
+		return nil, p, err
 	})
 }

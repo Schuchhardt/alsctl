@@ -3,10 +3,13 @@ package ops
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
 	"sort"
+	"strings"
 )
 
 // MIDIOptions selects what ReadMIDI takes from a Standard MIDI File.
@@ -333,4 +336,60 @@ func WriteMIDI(notes []Note, x MIDIExport) ([]byte, int) {
 	_ = binary.Write(&out, binary.BigEndian, uint32(t.Len()))
 	out.Write(t.Bytes())
 	return out.Bytes(), muted
+}
+
+// LoadNotes reads notes from a .mid file (by extension or by its MThd header)
+// or from JSON: a list of notes, or an object with "notes". Unknown JSON
+// fields are an error. For a .mid it also returns the file's length in beats
+// and its warnings.
+func LoadNotes(b []byte, name string, m MIDIOptions) ([]Note, float64, []string, error) {
+	ext := strings.ToLower(filepath.Ext(name))
+	if ext == ".mid" || ext == ".midi" || bytes.HasPrefix(b, []byte("MThd")) {
+		f, err := ReadMIDI(b, m)
+		if err != nil {
+			return nil, 0, nil, fmt.Errorf("%s: %w", name, err)
+		}
+		return f.Notes, f.Length, f.Warnings, nil
+	}
+	b = bytes.TrimSpace(b)
+	var notes []Note
+	var err error
+	if bytes.HasPrefix(b, []byte("[")) {
+		err = StrictJSON(b, &notes)
+	} else {
+		var c struct {
+			Notes []Note `json:"notes"`
+		}
+		d := json.NewDecoder(bytes.NewReader(b))
+		err = d.Decode(&c)
+		notes = c.Notes
+		if err == nil {
+			// an exported clip carries more fields; only check the notes strictly
+			var raw struct {
+				Notes json.RawMessage `json:"notes"`
+			}
+			_ = json.Unmarshal(b, &raw)
+			if len(raw.Notes) > 0 {
+				err = StrictJSON(raw.Notes, &notes)
+			}
+		}
+	}
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("%s: %w", name, err)
+	}
+	return notes, 0, nil, nil
+}
+
+// StrictJSON decodes one JSON value refusing unknown fields, so a misspelled
+// field is an error rather than a silent default.
+func StrictJSON(b []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		return err
+	}
+	if d.More() {
+		return fmt.Errorf("trailing data after the JSON value")
+	}
+	return nil
 }

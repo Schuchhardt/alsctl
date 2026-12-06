@@ -20,4 +20,7 @@
 - Automation (`alsctl automation list|show|set|rm`): arrangement envelopes for mixer and device parameters, values checked against each parameter's range, dB for faders, tempo envelope kept.
 - Validator: overlapping arrangement clips, duplicate key tracks, overlapping notes of one pitch, unsorted envelope events.
 - MCP: read-only offline tools `als_clips` and `als_automation`.
+- Changesets (`alsctl plan`, `alsctl apply`, `pkg/changeset`): every offline edit as a YAML or JSON step; one validated transaction; saved plans pin the set, the changeset, the files it reads and the result. Reference in `docs/changesets.md`.
+- `alsctl diff` (`pkg/diff`): differences between two versions of a set by meaning (mixer, devices, parameters, plug-in state, notes, automation, scenes, locators), `--exit-code`.
+- MCP: read-only offline tools `als_diff` and `als_plan`.
 - AlsctlBridge 2.2.0: verified writes, deletions, creations, playback and browser loads complete between ticks when Live already shows the effect; failures are still decided on Live's tick.
