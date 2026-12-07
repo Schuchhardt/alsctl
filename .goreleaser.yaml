@@ -27,21 +27,3 @@ changelog:
 
 release:
   draft: true # reviewed and published by hand
-
-homebrew_casks:
-  - name: alsctl
-    repository:
-      owner: Schuchhardt
-      name: homebrew-tap
-      token: '{{ index .Env "HOMEBREW_TAP_TOKEN" }}'
-    homepage: https://github.com/Schuchhardt/alsctl
-    description: Inspect, validate and edit Live sets (.als) safely, without opening Live
-    license: Apache-2.0
-    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
-    # the binaries are not notarized; without this macOS refuses to run them
-    custom_block: |
-      postflight do
-        if OS.mac?
-          system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/alsctl"]
-        end
-      end

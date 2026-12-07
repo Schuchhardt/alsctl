@@ -38,7 +38,6 @@ Requires Go 1.25 or later. Or download a prebuilt binary for macOS, Linux or
 Windows from [Releases](https://github.com/Schuchhardt/alsctl/releases) and check
 it against `checksums.txt`. The macOS binaries are not signed or notarized: macOS
 blocks a downloaded one until you run `xattr -d com.apple.quarantine alsctl`.
-A Homebrew cask is planned.
 
 ## Use
 

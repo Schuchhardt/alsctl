@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The release config no longer builds a Homebrew cask; releases ship archives and checksums only.
+
 ## 0.1.0 — 2026-12-06
 
 First release.
